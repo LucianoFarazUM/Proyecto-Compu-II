@@ -1,0 +1,68 @@
+# Proyecto de Telemetría y Monitoreo Distribuido
+
+Pipeline de telemetría con **recolección adaptativa**, inspirado en la arquitectura
+conceptual de OpenTelemetry.
+
+Agentes instalados en los equipos monitoreados recolectan métricas (CPU, RAM, disco) y las
+envían por **TCP** a un servidor central. El servidor recibe conexiones concurrentes con
+**asyncio**, procesa las métricas en paralelo con **Celery/Redis**, las persiste en
+**SQLite** con un **escritor único** y las expone por **HTTP (FastAPI)** para un
+**dashboard** web. Cuando la CPU de un equipo supera un umbral de forma sostenida, el
+servidor le pide al agente que **suba su frecuencia de muestreo**, y la restablece cuando
+se normaliza (con **histéresis**).
+
+## Componentes
+
+| Componente | Qué hace |
+|---|---|
+| **Agente** | Recolecta con `psutil` y envía NDJSON por TCP; aplica comandos de control. |
+| **Receptor** | Servidor `asyncio` multi-conexión; valida framing y encola tareas en Celery. |
+| **Gestor Adaptativo** | Proceso con estado; decide cambios de intervalo y los envía por IPC. |
+| **Workers (Celery)** | Procesamiento paralelo (`processing`) y escritura única (`persistence`). |
+| **SQLite** | Persistencia de métricas y eventos (WAL, retención). |
+| **FastAPI + Dashboard** | Consulta y visualización web. |
+
+## Requisitos cubiertos
+
+- Sockets con clientes múltiples concurrentes.
+- Mecanismos de IPC (`multiprocessing.Queue`).
+- Asincronismo de I/O (`asyncio`).
+- Cola de tareas distribuidas (Celery + Redis).
+- Parseo de argumentos por CLI (`argparse`).
+
+## Uso básico (CLI)
+
+```bash
+# Servidor receptor + gestor adaptativo (en el host del servidor)
+telemetry server --bind 0.0.0.0:9000
+# (server lanza el gestor; "telemetry manager" sirve para correrlo standalone en dev)
+
+# Worker de procesamiento y worker de persistencia
+telemetry worker --queue processing  --concurrency 4
+telemetry worker --queue persistence --concurrency 1
+
+# Purga periódica
+telemetry beat --purge-days 7
+
+# API + dashboard
+telemetry api --host 0.0.0.0 --port 8000
+
+# Agente (en cada equipo monitoreado)
+telemetry agent --server 10.0.0.5:9000 --interval 10 --token "$TELEMETRY_AUTH_TOKEN"
+```
+
+La configuración sigue la precedencia `CLI > variables de entorno (TELEMETRY_*) > archivo
+TOML > defaults`.
+
+## Documentación
+
+- [`doc/Propuesta_Final_Arquitectura_Telemetria_Definitiva-v2.docx`](doc/Propuesta_Final_Arquitectura_Telemetria_Definitiva-v2.docx) — **documento final** (versión definitiva completa).
+- [`doc/descripcion.md`](doc/descripcion.md) — descripción y flujo.
+- [`doc/arquitectura.md`](doc/arquitectura.md) — diagrama y mecanismos.
+- [`doc/entidades.md`](doc/entidades.md) — funcionalidades por entidad.
+- [`doc/decisiones.md`](doc/decisiones.md) — decisiones de diseño y justificación.
+- [`INFO.md`](INFO.md) — informe de decisiones principales.
+- [`INSTALL.md`](INSTALL.md) — instalación y despliegue.
+- [`TODO.md`](TODO.md) — mejoras y pendientes.
+- Diagramas: [`doc/arquitectura.png`](doc/arquitectura.png) (con panel de notas) y
+  [`doc/arquitectura_sin_notas.png`](doc/arquitectura_sin_notas.png) (versión limpia).

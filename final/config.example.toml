@@ -1,0 +1,22 @@
+# Ejemplo de configuración. Copiar a config.toml y ajustar.
+# Precedencia: CLI > variables de entorno (TELEMETRY_*) > este archivo > defaults.
+
+redis_url = "redis://localhost:6379/0"
+db_path   = "./telemetry.db"
+auth_token = "cambiar-esto"
+
+[server]
+bind = "0.0.0.0:9000"
+
+[control]
+interval_normal    = 10
+interval_intensive = 1
+trigger_threshold  = 90
+trigger_sustain    = 5     # muestras/segundos sostenidos por encima del umbral
+recover_threshold  = 75
+recover_sustain    = 30    # segundos por debajo para volver a normal
+min_dwell          = 30    # tiempo mínimo en un estado (anti-flapping)
+max_intensive_agents = 10  # salvaguarda de carga
+
+[retention]
+purge_days = 7

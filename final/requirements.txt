@@ -1,0 +1,9 @@
+# Runtime
+psutil>=5.9
+celery[redis]>=5.3
+redis>=5.0
+fastapi>=0.110
+uvicorn[standard]>=0.29
+
+# Dev (instalar aparte para pruebas)
+# pytest>=8.0
