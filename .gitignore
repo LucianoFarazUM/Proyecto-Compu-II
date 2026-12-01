@@ -9,3 +9,11 @@ venv/
 *.sqlite3
 *.log
 .DS_Store
+
+# Artefactos de build / test de Python
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/

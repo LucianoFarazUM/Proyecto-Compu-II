@@ -1,0 +1,40 @@
+# Empaquetado del proyecto (Fase 0).
+# Se usa setuptools con "src layout": el código importable vive en src/telemetry/,
+# y el paquete se instala desde esta carpeta final/.
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "telemetry"
+version = "0.1.0"
+description = "Pipeline de telemetría distribuida con recolección adaptativa."
+readme = "README.md"
+requires-python = ">=3.11"
+
+# Las dependencias se leen de requirements.txt para tener una única fuente de
+# verdad (runtime). Las de desarrollo se declaran en el extra "dev".
+dynamic = ["dependencies"]
+
+[project.scripts]
+# Genera el ejecutable `telemetry`, que llama a telemetry.cli:main().
+telemetry = "telemetry.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[tool.setuptools]
+# Le dice a setuptools que la raíz de los paquetes es src/ (src layout).
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+# Descubre telemetry, telemetry.agent, telemetry.server, etc. bajo src/.
+where = ["src"]
+
+[tool.setuptools.dynamic]
+# Dependencias de runtime tomadas del requirements.txt ya existente.
+dependencies = { file = ["requirements.txt"] }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
