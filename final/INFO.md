@@ -59,12 +59,14 @@ del loop (no `asyncio.Queue`, que no es segura entre hilos). El event loop nunca
 
 ## Eventos y comunicación entre contenedores
 Lo que no es una métrica (connect/disconnect/heartbeat/dropped y estado del agente) se
-encola como tareas livianas **directo a la cola `persistence`** (`persist_event`,
-`update_agent_state`), sin pasar por `processing`, para que las escriba el mismo escritor
-único. Como `api` y `server` corren en contenedores distintos, los contadores de `/stats`
-se comparten por un hash Redis (`telemetry:stats`): el server publica queue/drop/rate y el
-gestor publica `intensive_agents`. El override manual de control viaja por un canal Redis
-Pub/Sub (`control_override`) que escucha el Gestor Adaptativo.
+entrega al **hilo publicador** (cola prioritaria `events_q`), que ejecuta `persist_event` /
+`update_agent_state` con routing a la cola `persistence`, sin pasar por `processing`, para
+que las escriba el mismo escritor único. El gestor también encola su historial de control
+(`control`/`ack`/`timeout`/`deferred`/`threshold`) a `persistence`. Como `api` y `server`
+corren en contenedores distintos, los contadores de `/stats` se comparten por un hash Redis
+(`telemetry:stats`): el server publica queue/drop/rate y el gestor publica
+`intensive_agents`. El override manual de control viaja por un canal Redis Pub/Sub
+(`control_override`) que escucha el Gestor Adaptativo.
 
 ## Por qué SQLite (y su límite)
 SQLite es suficiente para un servidor único, sin infraestructura extra y con excelente

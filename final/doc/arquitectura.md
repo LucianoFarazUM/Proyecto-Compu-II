@@ -75,6 +75,7 @@ flowchart LR
 | Gestor ↔ receptor | **IPC** (`multiprocessing.Queue`) | Comandos y estado de comandos |
 | Receptor → Redis (`telemetry:stats`) | Hash (escritura periódica) | Publicar `queue_depth`/`dropped`/`rate_limited` |
 | Gestor → Redis (`telemetry:stats`) | Hash (escritura periódica) | Publicar `intensive_agents` (vive en la RAM del gestor) |
+| Gestor → cola `persistence` | Celery `persist_event` (routing) | Historial `control`/`ack`/`timeout`/`deferred`/`threshold` |
 | FastAPI → Redis (`telemetry:stats`) | Hash (lectura) | `/stats` entre contenedores |
 | FastAPI → Redis Pub/Sub | Pub/Sub | Override manual de control → Gestor |
 | FastAPI → SQLite | SQL (`query_only`, volumen rw) | Consultas para el dashboard |
@@ -121,13 +122,13 @@ consumidor, se preserva el orden de encolado.
 ## Eventos y estado de agentes → SQLite
 
 El receptor no escribe en SQLite, pero sí detecta `connect`, `disconnect`, `heartbeat` y
-`dropped`. Para persistirlos, **encola tareas livianas directo a la cola `persistence`**
-(sin pasar por `processing`): `persist_event` (eventos) y `update_agent_state`
-(`last_seen_ts`, `state`, `current_interval`). El `heartbeat` se actualiza **inline en
-RAM**; para no escribir una fila en cada latido, `update_agent_state` se encola de forma
-**throttled** (cada N s) y en `connect`/`disconnect`. Así el **escritor único** sigue
-siendo el único que toca la base y queda un camino explícito para todo lo que no es una
-métrica.
+`dropped`. Para persistirlos, entrega tareas livianas al **hilo publicador** (cola
+`events_q` prioritaria), que ejecuta `persist_event.delay()` y `update_agent_state.delay()`
+con routing a la cola `persistence` (sin pasar por `processing`). El `heartbeat` se
+actualiza **inline en RAM**; para no escribir una fila en cada latido, `update_agent_state`
+se encola de forma **throttled** (cada N s) y en `connect`/`disconnect`. Así el **escritor
+único** sigue siendo el único que toca la base y queda un camino explícito para todo lo que
+no es una métrica.
 
 ## Comunicación entre contenedores `api` y `server`
 

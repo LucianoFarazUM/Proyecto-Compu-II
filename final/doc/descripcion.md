@@ -36,7 +36,8 @@ hace falta, bajo costo el resto del tiempo.
   encola los mensajes en una cola acotada **thread-safe** (`queue.Queue(maxsize)`) con
   `put_nowait()` (no bloqueante); un **hilo publicador** la consume y ejecuta el `.delay()`
   de **Celery/Redis** (cola de tareas distribuidas) fuera del event loop. Los eventos
-  (connect/disconnect/heartbeat/dropped) se encolan directo a la cola de persistencia.
+  (connect/disconnect/heartbeat/dropped) se entregan a ese mismo hilo publicador (cola
+  prioritaria) con routing a la cola de persistencia.
 - Los **workers de procesamiento** (Celery) validan, normalizan y agregan las métricas.
 - Un **único worker de persistencia** (Celery, `concurrency=1`) escribe en **SQLite**,
   garantizando un solo escritor.

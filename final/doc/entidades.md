@@ -6,8 +6,10 @@ principal** clara.
 ## Agente (por equipo monitoreado)
 Proceso Python independiente.
 - Recolecta CPU, RAM y disco con `psutil` (muestreo no bloqueante: `cpu_percent(interval=None)` + propio `sleep`).
-- Mantiene un `agent_id` estable (p. ej. hostname), un `session_id` (UUID por ejecución) y
-  `seq` monotónico por sesión, con timestamps UTC.
+- Mantiene un `agent_id` estable (p. ej. hostname), un `session_id` (UUID generado al
+  iniciar el proceso) y `seq` monotónico por sesión, con timestamps UTC. En una reconexión
+  TCP mantiene `session_id` y **no** reinicia `seq` (solo un reinicio de proceso cambia la
+  sesión).
 - Abre una **conexión TCP persistente** con el receptor y envía métricas en **NDJSON**.
 - Envía `heartbeat` cuando no hay métricas nuevas (liveness).
 - Recibe comandos `control` (cambio de intervalo) y responde `ack` (`applied`/`rejected`).
@@ -24,8 +26,9 @@ Proceso Python independiente.
 - Encola mensajes con `put_nowait()` en una cola **thread-safe** `queue.Queue(maxsize)`; un
   **hilo publicador** la consume y ejecuta el `.delay()` de Celery **fuera del event loop**
   (nunca lo bloquea si Redis tiene latencia).
-- Encola `persist_event` (connect/disconnect/dropped/heartbeat throttled) y
-  `update_agent_state` **directo a la cola `persistence`** (sin pasar por `processing`).
+- Entrega `persist_event` (connect/disconnect/dropped/heartbeat throttled) y
+  `update_agent_state` al **hilo publicador** (cola `events_q` prioritaria), que los publica
+  con routing a `persistence` (sin pasar por `processing`).
 - Atiende `heartbeat` **inline** (liveness en RAM); `update_agent_state` se persiste de
   forma **throttled** (cada N s) y en connect/disconnect, no en cada latido.
 - Publica sus contadores (`queue_depth`, `dropped`, `rate_limited`) en el hash Redis
@@ -39,12 +42,14 @@ Proceso Python independiente.
 - Controla timeout de lectura y cierre ordenado.
 
 ## Publicador de tareas (hilo dentro del receptor)
-- Consume de la cola **thread-safe** `queue.Queue(maxsize)` y ejecuta
-  `process_metric.delay()`, `persist_event.delay()` y `update_agent_state.delay()` de
-  forma **síncrona pero fuera del event loop**.
+- Consume **dos colas thread-safe**: `events_q` (prioritaria, no descartable) y
+  `metrics_q` (`maxsize`, droppable), y ejecuta `process_metric.delay()`,
+  `persist_event.delay()` y `update_agent_state.delay()` de forma **síncrona pero fuera del
+  event loop**. Es el **único** punto del receptor donde se llama `.delay()`.
 - Evita que la latencia o una caída momentánea de Redis congele las conexiones de los
   agentes.
-- Es el único punto del lado servidor que invoca el cliente de Celery (llamadas `.delay()`).
+- Es el único punto del lado del **receptor** que invoca el cliente de Celery (el gestor lo
+  hace en su propio proceso).
 
 ## Gestor Adaptativo (proceso local con estado)
 - Se suscribe por **Redis pub/sub** a `processed_metrics` y al canal `control_override`
@@ -54,6 +59,9 @@ Proceso Python independiente.
 - Respeta la salvaguarda `max_intensive_agents` (no promueve si no hay cupo; registra `deferred`).
 - Emite comandos `control` (con `command_id`) a la `mp.Queue` hacia el receptor.
 - Consume la `mp.Queue` de estado (receptor → gestor) y registra `applied`/`rejected`/`timeout`.
+- Encola `persist_event.delay(...)` (routing a `persistence`) para `control`, `ack`,
+  `timeout`, `deferred` y `threshold`, para el historial del dashboard (corre en su propio
+  proceso, sin event loop).
 - Es el **único dueño** del estado de decisión; los workers son *stateless*.
 
 ## Workers de procesamiento (Celery, cola `processing`)
@@ -94,6 +102,8 @@ Proceso Python independiente.
 
 ## Dashboard (interfaz web)
 - Consume la API por **HTTP con polling**.
+- Pide el **token** en la barra superior (guardado en `sessionStorage`) y lo envía como
+  `Authorization: Bearer`; no se hardcodea en el repo.
 - Muestra series de CPU/RAM/disco, estado de agentes e historial de eventos/controles.
 
 ## CLI (entrypoint único)

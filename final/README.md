@@ -57,6 +57,7 @@ TOML > defaults`.
 ## Documentación
 
 - [`doc/Propuesta_Final_Arquitectura_Telemetria_Definitiva-v2.docx`](doc/Propuesta_Final_Arquitectura_Telemetria_Definitiva-v2.docx) — **documento final** (versión definitiva completa).
+- [`ROADMAP.md`](ROADMAP.md) — plan de implementación paso a paso (fases, orden y criterios).
 - [`doc/descripcion.md`](doc/descripcion.md) — descripción y flujo.
 - [`doc/arquitectura.md`](doc/arquitectura.md) — diagrama y mecanismos.
 - [`doc/entidades.md`](doc/entidades.md) — funcionalidades por entidad.

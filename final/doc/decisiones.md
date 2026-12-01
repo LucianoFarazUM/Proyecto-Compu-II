@@ -29,8 +29,9 @@ persistence`.
 `INSERT OR IGNORE`; SQLite en **WAL** para lectores concurrentes; ese worker **no se
 escala** y debe vivir donde está el archivo SQLite. La cola `persistence` también recibe
 **`persist_event`** y **`update_agent_state`** (connect/disconnect/dropped y estado de
-agente; el heartbeat se persiste **throttled**), encoladas por el receptor **directo a esa
-cola** (sin pasar por `processing`) para que el escritor único las persista.
+agente; el heartbeat se persiste **throttled**), con routing directo a esa cola (sin pasar
+por `processing`). El receptor **no** llama `.delay()`: entrega estas tareas al **hilo
+publicador** (cola de eventos prioritaria), que las publica fuera del event loop.
 
 ## D3. Gestor Adaptativo como proceso local + IPC
 **Decisión:** proceso `multiprocessing` separado en el host del servidor, creado con
@@ -45,12 +46,19 @@ del event loop y usa IPC OS-level porque el socket lo posee el receptor.
 **Cuidado clave:** el receptor drena la cola con un **hilo notifier** +
 `loop.call_soon_threadsafe`, nunca `queue.get()` en el loop.
 
+**Historial de control:** el gestor encola `persist_event.delay(...)` (routing a
+`persistence`) para `control`, `ack`, `timeout`, `deferred` y `threshold`, para que el
+dashboard muestre el historial completo. Corre en su propio proceso (sin event loop), así
+que no bloquea al receptor.
+
 ## D4. Protocolo NDJSON + heartbeat
 **Decisión:** un objeto JSON por línea (`\n`), UTF-8, con **límite de línea** y
 validación. Catálogo: `hello`, `hello_ack`, `metric`, `heartbeat`, `control`, `ack`,
 `error`. Timestamps en epoch ms UTC. Cada ejecución del agente tiene un `session_id`
 (UUID) y `seq` monotónico **por sesión** (así un reinicio con `seq` en 0 no colisiona con
-la sesión anterior).
+la sesión anterior). El `session_id` se genera **al iniciar el proceso**; en una reconexión
+TCP se mantiene y `seq` **no** se reinicia (solo se reinicia con el proceso, que genera un
+`session_id` nuevo).
 
 **Por qué:** TCP es un flujo de bytes sin límites de mensaje; NDJSON da framing simple y
 legible. El `heartbeat` resuelve liveness de forma explícita.
@@ -73,7 +81,12 @@ muestreo no bloqueante.
 ## D6. Backpressure: bounded + prioridad
 **Decisión:** dos clases. Control/heartbeat con **prioridad** (nunca se descartan; los
 heartbeat se atienden inline y el control va por `mp.Queue`). Métricas **droppable/
-coalescable** con `queue.Queue(maxsize)` (thread-safe) + rate-limit token-bucket.
+coalescable** con `queue.Queue(maxsize)` (thread-safe) + rate-limit token-bucket. El
+**hilo publicador** mantiene dos colas: `events_q` (prioritaria, no descartable) para
+eventos/estado y `metrics_q` (acotada/droppable) para métricas; **todo** `.delay()` del
+receptor ocurre en ese hilo (nunca en `session.py` ni en el event loop). El gestor, en su
+propio proceso, también llama `.delay()` para persistir su historial de control sin afectar
+el loop del receptor.
 
 **Por qué:** evita bloqueo indefinido y crecimiento sin control; la saturación de
 métricas no afecta la señal de vida ni el control. El receptor puede forzar subir el
@@ -181,6 +194,9 @@ lee del hash Redis `telemetry:stats`, que vuelcan periódicamente el **server**
 (`queue_depth`/`dropped`/`rate_limited`, en su RAM) y el **gestor** (`intensive_agents`, en
 la RAM del gestor). `POST /control` publica en el canal Redis Pub/Sub `control_override`
 que escucha el Gestor Adaptativo.
+
+**Token en el dashboard:** el dashboard no hardcodea el token; lo pide en la UI y lo guarda
+en `sessionStorage`, enviándolo como `Authorization: Bearer` en cada request.
 
 ## D13. Token compartido
 **Decisión:** `TELEMETRY_AUTH_TOKEN`. El agente lo envía en `hello`; la API exige
