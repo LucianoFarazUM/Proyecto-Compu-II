@@ -1,90 +1,344 @@
-"""CLI unificada del pipeline de telemetría.
+"""CLI unificada del pipeline de telemetría (Fase 1).
 
-La CLI expone un subcomando por proceso del sistema (agente, servidor, gestor,
-workers, beat, API y purga). En la Fase 0 los subcomandos existen y muestran
-ayuda, pero su lógica se completa en fases posteriores; así ``telemetry --help``
-ya documenta la superficie pública del programa.
+Define los subcomandos con sus flags, resuelve configuración (CLI > env > TOML
+> defaults) vía :mod:`telemetry.config`, configura logging y delega en un
+``run()`` por subcomando. En fases posteriores cada ``run_*`` reemplazará el
+stub por la implementación real.
+
+Patrón de argparse usado:
+- Se guarda ``func`` y ``func_kwargs`` en cada subparser para que ``main()``
+  solo construya ``Settings`` una vez y ejecute el handler.
 """
 
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from . import __version__
+from .config import ConfigError, load_settings, settings_as_log_dict
+from .logging import setup_logging
 
-# Un subcomando por proceso del diseño (decisión D7).
-# El texto es el que aparece resumido en `telemetry --help`.
-SUBCOMMANDS: dict[str, str] = {
-    "agent": "Recolecta CPU/RAM/disco y envía métricas por TCP al servidor.",
-    "server": "Receptor asyncio multi-conexión + gestor adaptativo.",
-    "manager": "Gestor adaptativo standalone (útil en desarrollo).",
-    "worker": "Worker Celery: cola 'processing' o 'persistence'.",
-    "beat": "Planificador periódico de Celery (purga por retención).",
-    "api": "API REST (FastAPI) y dashboard web.",
-    "purge": "Purga manual de métricas/eventos antiguos.",
-}
+log = logging.getLogger(__name__)
+
+# Tipo de los handlers: reciben (args, settings) y devuelven código de salida.
+RunFn = Callable[[argparse.Namespace, object], int]
 
 
-def _not_implemented(args: argparse.Namespace) -> int:
-    """Marcador de posición de la Fase 0.
+# ---------------------------------------------------------------------------
+# Stubs por subcomando (se reemplazan en fases siguientes)
+# ---------------------------------------------------------------------------
 
-    Devuelve código 1 para que sea evidente que el subcomando todavía no hace
-    nada. En las fases siguientes cada subcomando tendrá su propio handler.
-    """
+
+def _run_agent(args: argparse.Namespace, settings: object) -> int:
+    """Stub: la lógica real vive en la Fase 5."""
+    log.info(
+        "agent (stub): server=%s interval=%ss (lógica en Fase 5)",
+        settings.server,  # type: ignore[attr-defined]
+        settings.interval,  # type: ignore[attr-defined]
+    )
     print(
-        f"telemetry: el subcomando '{args.command}' se implementa en fases posteriores.",
+        "telemetry agent: aún no implementado (Fase 5). Flags parseados OK.",
         file=sys.stderr,
     )
     return 1
 
 
+def _run_server(args: argparse.Namespace, settings: object) -> int:
+    """Stub: la lógica real vive en la Fase 6."""
+    log.info("server (stub): bind=%s (lógica en Fase 6)", settings.bind)  # type: ignore[attr-defined]
+    print(
+        "telemetry server: aún no implementado (Fase 6). Flags parseados OK.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def _run_manager(args: argparse.Namespace, settings: object) -> int:
+    """Stub: la lógica real vive en la Fase 7."""
+    log.info("manager (stub): redis=%s", settings.redis_url)  # type: ignore[attr-defined]
+    print(
+        "telemetry manager: aún no implementado (Fase 7). Flags parseados OK.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def _run_worker(args: argparse.Namespace, settings: object) -> int:
+    """Stub: la lógica real vive en la Fase 4."""
+    log.info(
+        "worker (stub): queue=%s concurrency=%s",
+        settings.queue,  # type: ignore[attr-defined]
+        settings.concurrency,  # type: ignore[attr-defined]
+    )
+    print(
+        "telemetry worker: aún no implementado (Fase 4). Flags parseados OK.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def _run_beat(args: argparse.Namespace, settings: object) -> int:
+    """Stub: la lógica real vive en la Fase 4."""
+    log.info("beat (stub): purge_days=%s", settings.retention.purge_days)  # type: ignore[attr-defined]
+    print(
+        "telemetry beat: aún no implementado (Fase 4). Flags parseados OK.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def _run_api(args: argparse.Namespace, settings: object) -> int:
+    """Stub: la lógica real vive en la Fase 8."""
+    log.info(
+        "api (stub): host=%s port=%s",
+        settings.api_host,  # type: ignore[attr-defined]
+        settings.api_port,  # type: ignore[attr-defined]
+    )
+    print(
+        "telemetry api: aún no implementado (Fase 8). Flags parseados OK.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+def _run_purge(args: argparse.Namespace, settings: object) -> int:
+    """Stub: la lógica real vive en la Fase 3."""
+    log.info("purge (stub): db=%s purge_days=%s", settings.db_path, settings.retention.purge_days)  # type: ignore[attr-defined]
+    print(
+        "telemetry purge: aún no implementado (Fase 3). Flags parseados OK.",
+        file=sys.stderr,
+    )
+    return 1
+
+
+# ---------------------------------------------------------------------------
+# Helpers para definir flags comunes
+# ---------------------------------------------------------------------------
+
+
+def _add_common_flags(parser: argparse.ArgumentParser) -> None:
+    """Flags compartidos por todos los subcomandos.
+
+    Importante: usamos ``default=None`` para que, si el usuario NO pasa el flag,
+    ``load_settings`` sepa que debe respetar env/TOML/default. Si tuviéramos
+    ``default=...`` aquí, argparse lo escribiría siempre y pisaría capas
+    inferiores.
+    """
+    parser.add_argument(
+        "--config",
+        metavar="PATH",
+        default=None,
+        help="Ruta al archivo TOML de configuración (por defecto busca ./config.toml).",
+    )
+    parser.add_argument(
+        "--redis-url",
+        dest="redis_url",
+        metavar="URL",
+        default=None,
+        help="URL de Redis (env: TELEMETRY_REDIS_URL).",
+    )
+    parser.add_argument(
+        "--db-path",
+        dest="db_path",
+        metavar="PATH",
+        default=None,
+        help="Ruta al archivo SQLite (env: TELEMETRY_DB_PATH).",
+    )
+    parser.add_argument(
+        "--auth-token",
+        dest="auth_token",
+        metavar="TOKEN",
+        default=None,
+        help="Token compartido agente/servidor (env: TELEMETRY_AUTH_TOKEN).",
+    )
+    parser.add_argument(
+        "--log-level",
+        dest="log_level",
+        metavar="LEVEL",
+        default=None,
+        choices=["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"],
+        help="Nivel de logging (env: TELEMETRY_LOG_LEVEL).",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Construcción del parser
+# ---------------------------------------------------------------------------
+
+
 def build_parser() -> argparse.ArgumentParser:
-    """Construye el parser con un subcomando por proceso."""
+    """Construye el parser con subcomandos y flags de cada proceso."""
     parser = argparse.ArgumentParser(
         prog="telemetry",
         description="Pipeline de telemetría distribuida con recolección adaptativa.",
     )
-
-    # `--version` imprime "telemetry <versión>" y sale con código 0.
     parser.add_argument(
         "--version",
         action="version",
         version=f"%(prog)s {__version__}",
     )
 
-    # `dest="command"` guarda el nombre del subcomando elegido. Cada subparser
-    # define `func`, el callable que `main()` ejecutará (patrón de argparse).
     subparsers = parser.add_subparsers(dest="command", metavar="<comando>")
-    for name, help_text in SUBCOMMANDS.items():
-        subparser = subparsers.add_parser(name, help=help_text, description=help_text)
-        subparser.set_defaults(func=_not_implemented)
+    subparsers.required = False  # Si no hay comando, mostramos ayuda (ver main()).
+
+    # ---- agent ----
+    agent = subparsers.add_parser(
+        "agent",
+        help="Recolecta CPU/RAM/disco y envía métricas por TCP al servidor.",
+        description="Agente de telemetría (implementación en Fase 5).",
+    )
+    _add_common_flags(agent)
+    agent.add_argument(
+        "--server",
+        metavar="HOST:PORT",
+        default=None,
+        help="Dirección del servidor receptor (env: TELEMETRY_SERVER).",
+    )
+    agent.add_argument(
+        "--interval",
+        type=int,
+        metavar="SEC",
+        default=None,
+        help="Intervalo inicial de muestreo en segundos (env: TELEMETRY_INTERVAL).",
+    )
+    agent.set_defaults(func=_run_agent)
+
+    # ---- server ----
+    server = subparsers.add_parser(
+        "server",
+        help="Receptor asyncio multi-conexión + gestor adaptativo.",
+        description="Receptor TCP del servidor (implementación en Fase 6).",
+    )
+    _add_common_flags(server)
+    server.add_argument(
+        "--bind",
+        metavar="HOST:PORT",
+        default=None,
+        help="Dirección de escucha (env: TELEMETRY_BIND).",
+    )
+    server.set_defaults(func=_run_server)
+
+    # ---- manager ----
+    manager = subparsers.add_parser(
+        "manager",
+        help="Gestor adaptativo standalone (útil en desarrollo).",
+        description="Proceso Gestor Adaptativo sin el receptor (Fase 7).",
+    )
+    _add_common_flags(manager)
+    manager.set_defaults(func=_run_manager)
+
+    # ---- worker ----
+    worker = subparsers.add_parser(
+        "worker",
+        help="Worker Celery: cola 'processing' o 'persistence'.",
+        description="Ejecuta tareas Celery (implementación en Fase 4).",
+    )
+    _add_common_flags(worker)
+    worker.add_argument(
+        "--queue",
+        dest="queue",
+        metavar="NAME",
+        choices=["processing", "persistence"],
+        default=None,
+        help="Cola a consumir: 'processing' o 'persistence' (env: TELEMETRY_QUEUE).",
+    )
+    worker.add_argument(
+        "--concurrency",
+        type=int,
+        metavar="N",
+        default=None,
+        help="Número de procesos/hilos del worker (env: TELEMETRY_CONCURRENCY).",
+    )
+    worker.set_defaults(func=_run_worker)
+
+    # ---- beat ----
+    beat = subparsers.add_parser(
+        "beat",
+        help="Planificador periódico de Celery (purga por retención).",
+        description="Celery beat para tareas programadas (Fase 4).",
+    )
+    _add_common_flags(beat)
+    beat.add_argument(
+        "--purge-days",
+        dest="purge_days",
+        type=int,
+        metavar="DAYS",
+        default=None,
+        help="Días de retención para purga (env: TELEMETRY_PURGE_DAYS).",
+    )
+    beat.set_defaults(func=_run_beat)
+
+    # ---- api ----
+    api = subparsers.add_parser(
+        "api",
+        help="API REST (FastAPI) y dashboard web.",
+        description="Servidor HTTP de la API (implementación en Fase 8).",
+    )
+    _add_common_flags(api)
+    api.add_argument(
+        "--host",
+        metavar="HOST",
+        default=None,
+        help="Host de escucha de la API (env: TELEMETRY_API_HOST).",
+    )
+    api.add_argument(
+        "--port",
+        type=int,
+        metavar="PORT",
+        default=None,
+        help="Puerto de escucha de la API (env: TELEMETRY_API_PORT).",
+    )
+    api.set_defaults(func=_run_api)
+
+    # ---- purge ----
+    purge = subparsers.add_parser(
+        "purge",
+        help="Purga manual de métricas/eventos antiguos.",
+        description="Ejecuta purga una vez y sale (Fase 3).",
+    )
+    _add_common_flags(purge)
+    purge.add_argument(
+        "--purge-days",
+        dest="purge_days",
+        type=int,
+        metavar="DAYS",
+        default=None,
+        help="Días de retención (env: TELEMETRY_PURGE_DAYS).",
+    )
+    purge.set_defaults(func=_run_purge)
 
     return parser
 
 
+# ---------------------------------------------------------------------------
+# Entry point
+# ---------------------------------------------------------------------------
+
+
 def main(argv: Sequence[str] | None = None) -> int:
-    """Punto de entrada: parsea argumentos y despacha al subcomando elegido.
-
-    ``argv`` permite inyectar argumentos en tests; si es ``None`` argparse usa
-    ``sys.argv[1:]``. Retorna el código de salida del proceso.
-
-    Este es el destino de:
-    - el console script ``telemetry`` (declarado en pyproject.toml), y
-    - ``python -m telemetry`` (vía ``__main__.py``).
-    """
+    """Punto de entrada: parsea, resuelve Settings, configura logging y ejecuta."""
     parser = build_parser()
     args = parser.parse_args(argv)
 
-    # Sin subcomando mostramos la ayuda en lugar de terminar con error (exit 2).
     if not hasattr(args, "func"):
         parser.print_help()
         return 0
 
-    return int(args.func(args))
+    try:
+        settings = load_settings(args)
+    except ConfigError as exc:
+        # Error de config antes de logging: usamos stderr directo.
+        print(f"telemetry: error de configuración: {exc}", file=sys.stderr)
+        return 2
+
+    setup_logging(settings.log_level)
+    log.debug("Configuración resuelta: %s", settings_as_log_dict(settings))
+
+    return int(args.func(args, settings))
 
 
 if __name__ == "__main__":  # pragma: no cover
-    # Permite ejecutar el módulo directamente: `python src/telemetry/cli.py`.
     raise SystemExit(main())
