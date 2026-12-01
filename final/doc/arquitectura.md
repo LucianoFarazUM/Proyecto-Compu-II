@@ -2,7 +2,7 @@
 
 Pipeline de Telemetría y Monitoreo Distribuido con Recolección Adaptativa.
 
-![Diagrama de arquitectura](arquitectura.png)
+<img src="arquitectura.png" alt="Diagrama de arquitectura" width="100%" />
 
 ## Diagrama (Mermaid)
 
