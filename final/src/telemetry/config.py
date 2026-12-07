@@ -28,7 +28,7 @@ from typing import Any
 # valores distintos. Los tests de precedencia dependen de estos números.
 
 DEFAULT_REDIS_URL = "redis://localhost:6379/0"
-DEFAULT_DB_PATH = "./telemetry.db"
+DEFAULT_DB_URL = "postgresql://telemetry:telemetry@localhost:5432/telemetry"
 DEFAULT_AUTH_TOKEN = ""  # vacío = no configurado; el server puede rechazarlo
 DEFAULT_BIND = "0.0.0.0:9000"
 DEFAULT_API_HOST = "0.0.0.0"
@@ -87,7 +87,7 @@ class Settings:
 
     # Infraestructura compartida
     redis_url: str = DEFAULT_REDIS_URL
-    db_path: str = DEFAULT_DB_PATH
+    db_url: str = DEFAULT_DB_URL
     auth_token: str = DEFAULT_AUTH_TOKEN
     log_level: str = DEFAULT_LOG_LEVEL
 
@@ -100,7 +100,7 @@ class Settings:
     api_host: str = DEFAULT_API_HOST
     api_port: int = DEFAULT_API_PORT
 
-    # Worker / beat
+    # Worker Celery
     queue: str = ""
     concurrency: int = 1
 
@@ -147,7 +147,7 @@ def _as_str(name: str, value: Any) -> str:
 # Solo campos escalares planos; las secciones control/retention se tratan aparte.
 _ENV_MAP: dict[str, tuple[Any, str]] = {
     "redis_url": (_as_str, "TELEMETRY_REDIS_URL"),
-    "db_path": (_as_str, "TELEMETRY_DB_PATH"),
+    "db_url": (_as_str, "TELEMETRY_DB_URL"),
     "auth_token": (_as_str, "TELEMETRY_AUTH_TOKEN"),
     "log_level": (_as_str, "TELEMETRY_LOG_LEVEL"),
     "bind": (_as_str, "TELEMETRY_BIND"),
@@ -244,9 +244,12 @@ def _toml_to_settings_dict(toml: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
 
     # Claves planas en la raíz del TOML.
-    for key in ("redis_url", "db_path", "auth_token", "log_level"):
+    for key in ("redis_url", "db_url", "auth_token", "log_level"):
         if key in toml:
             out[key] = toml[key]
+    # Compatibilidad: db_path (SQLite legacy) -> db_url.
+    if "db_url" not in out and "db_path" in toml:
+        out["db_url"] = toml["db_path"]
 
     server = toml.get("server")
     if isinstance(server, dict) and "bind" in server:
@@ -282,7 +285,7 @@ def _cli_overrides(args: argparse.Namespace | None) -> dict[str, Any]:
     # Mapeo directo flag -> campo Settings.
     direct = [
         "redis_url",
-        "db_path",
+        "db_url",
         "auth_token",
         "log_level",
         "bind",
@@ -396,7 +399,7 @@ def _apply_dict(settings: Settings, data: dict[str, Any]) -> Settings:
     # Campos planos.
     for name in (
         "redis_url",
-        "db_path",
+        "db_url",
         "auth_token",
         "log_level",
         "bind",
@@ -436,7 +439,7 @@ def settings_as_log_dict(settings: Settings) -> dict[str, Any]:
 
     return {
         "redis_url": settings.redis_url,
-        "db_path": settings.db_path,
+        "db_url": settings.db_url,
         "auth_token": masked,
         "log_level": settings.log_level,
         "bind": settings.bind,

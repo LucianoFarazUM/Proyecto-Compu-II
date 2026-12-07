@@ -32,6 +32,10 @@ package-dir = { "" = "src" }
 # Descubre telemetry, telemetry.agent, telemetry.server, etc. bajo src/.
 where = ["src"]
 
+[tool.setuptools.package-data]
+# Incluye el DDL en wheels/sdists además del árbol editable.
+telemetry = ["persistence/schema.sql"]
+
 [tool.setuptools.dynamic]
 # Dependencias de runtime tomadas del requirements.txt ya existente.
 dependencies = { file = ["requirements.txt"] }

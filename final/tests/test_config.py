@@ -15,7 +15,7 @@ from telemetry.config import (
     DEFAULT_API_HOST,
     DEFAULT_API_PORT,
     DEFAULT_BIND,
-    DEFAULT_DB_PATH,
+    DEFAULT_DB_URL,
     DEFAULT_INTERVAL_NORMAL,
     DEFAULT_LOG_LEVEL,
     DEFAULT_PURGE_DAYS,
@@ -40,7 +40,7 @@ def test_defaults_without_any_source(tmp_path: Path, monkeypatch: pytest.MonkeyP
     # Aislamos el cwd para que no encuentre un config.toml real del repo.
     monkeypatch.chdir(tmp_path)
     monkeypatch.delenv("TELEMETRY_REDIS_URL", raising=False)
-    monkeypatch.delenv("TELEMETRY_DB_PATH", raising=False)
+    monkeypatch.delenv("TELEMETRY_DB_URL", raising=False)
     monkeypatch.delenv("TELEMETRY_AUTH_TOKEN", raising=False)
     monkeypatch.delenv("TELEMETRY_BIND", raising=False)
     monkeypatch.delenv("TELEMETRY_LOG_LEVEL", raising=False)
@@ -48,7 +48,7 @@ def test_defaults_without_any_source(tmp_path: Path, monkeypatch: pytest.MonkeyP
 
     s = load_settings(_ns())
     assert s.redis_url == DEFAULT_REDIS_URL
-    assert s.db_path == DEFAULT_DB_PATH
+    assert s.db_url == DEFAULT_DB_URL
     assert s.auth_token == ""
     assert s.bind == DEFAULT_BIND
     assert s.log_level == DEFAULT_LOG_LEVEL
@@ -68,7 +68,7 @@ def test_toml_overrides_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     cfg = tmp_path / "config.toml"
     cfg.write_text(
         'redis_url = "redis://toml:6379/1"\n'
-        'db_path = "/tmp/toml.db"\n'
+        'db_url = "postgresql://toml:5432/toml"\n'
         'auth_token = "tok-toml"\n'
         "\n"
         "[server]\n"
@@ -86,7 +86,7 @@ def test_toml_overrides_defaults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 
     s = load_settings(_ns(config=str(cfg)))
     assert s.redis_url == "redis://toml:6379/1"
-    assert s.db_path == "/tmp/toml.db"
+    assert s.db_url == "postgresql://toml:5432/toml"
     assert s.auth_token == "tok-toml"
     assert s.bind == "127.0.0.1:7000"
     assert s.control.interval_normal == 20
@@ -107,6 +107,14 @@ def test_invalid_toml_is_error(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="TOML inválido"):
         load_settings(_ns(config=str(cfg)))
 
+def test_legacy_db_path_toml_maps_to_db_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(tmp_path)
+    cfg = tmp_path / "config.toml"
+    cfg.write_text('db_path = "postgresql://legacy:5432/db"\n', encoding="utf-8")
+    s = load_settings(_ns(config=str(cfg)))
+    assert s.db_url == "postgresql://legacy:5432/db"
+
+
 
 # ---------------------------------------------------------------------------
 # Env vars
@@ -116,17 +124,17 @@ def test_invalid_toml_is_error(tmp_path: Path) -> None:
 def test_env_overrides_toml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     cfg = tmp_path / "config.toml"
-    cfg.write_text('redis_url = "redis://toml:6379/1"\ndb_path = "/tmp/toml.db"\n', encoding="utf-8")
+    cfg.write_text('redis_url = "redis://toml:6379/1"\ndb_url = "postgresql://toml:5432/toml"\n', encoding="utf-8")
 
     monkeypatch.setenv("TELEMETRY_REDIS_URL", "redis://env:6379/2")
-    monkeypatch.setenv("TELEMETRY_DB_PATH", "/tmp/env.db")
+    monkeypatch.setenv("TELEMETRY_DB_URL", "postgresql://env:5432/env")
     monkeypatch.setenv("TELEMETRY_AUTH_TOKEN", "tok-env")
     monkeypatch.setenv("TELEMETRY_BIND", "0.0.0.0:7777")
     monkeypatch.setenv("TELEMETRY_PURGE_DAYS", "14")
 
     s = load_settings(_ns(config=str(cfg)))
     assert s.redis_url == "redis://env:6379/2"
-    assert s.db_path == "/tmp/env.db"
+    assert s.db_url == "postgresql://env:5432/env"
     assert s.auth_token == "tok-env"
     assert s.bind == "0.0.0.0:7777"
     assert s.retention.purge_days == 14
@@ -151,13 +159,13 @@ def test_cli_overrides_env_and_toml(tmp_path: Path, monkeypatch: pytest.MonkeyPa
         config=str(cfg),
         redis_url="redis://cli:6379/3",
         bind="3.3.3.3:3",
-        db_path="/tmp/cli.db",
+        db_url="postgresql://cli:5432/cli",
         auth_token="tok-cli",
     )
     s = load_settings(args)
     assert s.redis_url == "redis://cli:6379/3"
     assert s.bind == "3.3.3.3:3"
-    assert s.db_path == "/tmp/cli.db"
+    assert s.db_url == "postgresql://cli:5432/cli"
     assert s.auth_token == "tok-cli"
 
 

@@ -80,16 +80,6 @@ def _run_worker(args: argparse.Namespace, settings: object) -> int:
     return 1
 
 
-def _run_beat(args: argparse.Namespace, settings: object) -> int:
-    """Stub: la lógica real vive en la Fase 4."""
-    log.info("beat (stub): purge_days=%s", settings.retention.purge_days)  # type: ignore[attr-defined]
-    print(
-        "telemetry beat: aún no implementado (Fase 4). Flags parseados OK.",
-        file=sys.stderr,
-    )
-    return 1
-
-
 def _run_api(args: argparse.Namespace, settings: object) -> int:
     """Stub: la lógica real vive en la Fase 8."""
     log.info(
@@ -106,7 +96,7 @@ def _run_api(args: argparse.Namespace, settings: object) -> int:
 
 def _run_purge(args: argparse.Namespace, settings: object) -> int:
     """Stub: la lógica real vive en la Fase 3."""
-    log.info("purge (stub): db=%s purge_days=%s", settings.db_path, settings.retention.purge_days)  # type: ignore[attr-defined]
+    log.info("purge (stub): db=%s purge_days=%s", settings.db_url, settings.retention.purge_days)  # type: ignore[attr-defined]
     print(
         "telemetry purge: aún no implementado (Fase 3). Flags parseados OK.",
         file=sys.stderr,
@@ -141,11 +131,11 @@ def _add_common_flags(parser: argparse.ArgumentParser) -> None:
         help="URL de Redis (env: TELEMETRY_REDIS_URL).",
     )
     parser.add_argument(
-        "--db-path",
-        dest="db_path",
-        metavar="PATH",
+        "--db-url",
+        dest="db_url",
+        metavar="URL",
         default=None,
-        help="Ruta al archivo SQLite (env: TELEMETRY_DB_PATH).",
+        help="URL de Postgres (env: TELEMETRY_DB_URL).",
     )
     parser.add_argument(
         "--auth-token",
@@ -233,7 +223,7 @@ def build_parser() -> argparse.ArgumentParser:
     # ---- worker ----
     worker = subparsers.add_parser(
         "worker",
-        help="Worker Celery: cola 'processing' o 'persistence'.",
+        help="Worker Celery: cola única 'tasks' (escalable).",
         description="Ejecuta tareas Celery (implementación en Fase 4).",
     )
     _add_common_flags(worker)
@@ -241,9 +231,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--queue",
         dest="queue",
         metavar="NAME",
-        choices=["processing", "persistence"],
+        choices=["tasks"],
         default=None,
-        help="Cola a consumir: 'processing' o 'persistence' (env: TELEMETRY_QUEUE).",
+        help="Cola a consumir: 'tasks' (env: TELEMETRY_QUEUE).",
     )
     worker.add_argument(
         "--concurrency",
@@ -253,23 +243,6 @@ def build_parser() -> argparse.ArgumentParser:
         help="Número de procesos/hilos del worker (env: TELEMETRY_CONCURRENCY).",
     )
     worker.set_defaults(func=_run_worker)
-
-    # ---- beat ----
-    beat = subparsers.add_parser(
-        "beat",
-        help="Planificador periódico de Celery (purga por retención).",
-        description="Celery beat para tareas programadas (Fase 4).",
-    )
-    _add_common_flags(beat)
-    beat.add_argument(
-        "--purge-days",
-        dest="purge_days",
-        type=int,
-        metavar="DAYS",
-        default=None,
-        help="Días de retención para purga (env: TELEMETRY_PURGE_DAYS).",
-    )
-    beat.set_defaults(func=_run_beat)
 
     # ---- api ----
     api = subparsers.add_parser(
@@ -302,6 +275,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_common_flags(purge)
     purge.add_argument(
         "--purge-days",
+        "--days",
         dest="purge_days",
         type=int,
         metavar="DAYS",

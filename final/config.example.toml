@@ -2,7 +2,7 @@
 # Precedencia: CLI > variables de entorno (TELEMETRY_*) > este archivo > defaults.
 
 redis_url = "redis://localhost:6379/0"
-db_path   = "./telemetry.db"
+db_url    = "postgresql://telemetry:telemetry@localhost:5432/telemetry"
 auth_token = "cambiar-esto"
 
 [server]

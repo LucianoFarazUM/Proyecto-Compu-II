@@ -17,7 +17,7 @@ import pytest
 from telemetry.cli import main
 
 # Lista canónica de subcomandos (D7).
-SUBCOMMANDS = ["agent", "server", "manager", "worker", "beat", "api", "purge"]
+SUBCOMMANDS = ["agent", "server", "manager", "worker", "api", "purge"]
 
 
 def test_help_lists_all_subcommands(capsys: pytest.CaptureFixture[str]) -> None:
@@ -83,12 +83,12 @@ def test_python_module_entrypoint() -> None:
         (["worker", "--help"], "--concurrency"),
         (["api", "--help"], "--host"),
         (["api", "--help"], "--port"),
-        (["beat", "--help"], "--purge-days"),
         (["purge", "--help"], "--purge-days"),
+        (["purge", "--help"], "--days"),
         (["agent", "--help"], "--config"),
         (["agent", "--help"], "--auth-token"),
         (["agent", "--help"], "--redis-url"),
-        (["agent", "--help"], "--db-path"),
+        (["agent", "--help"], "--db-url"),
     ],
 )
 def test_subcommand_help_shows_flags(
@@ -101,7 +101,7 @@ def test_subcommand_help_shows_flags(
 
 
 def test_worker_queue_choices(capsys: pytest.CaptureFixture[str]) -> None:
-    # --queue solo acepta processing|persistence.
+    # --queue solo acepta la cola única 'tasks'.
     with pytest.raises(SystemExit) as excinfo:
         main(["worker", "--queue", "invalida"])
     assert excinfo.value.code == 2

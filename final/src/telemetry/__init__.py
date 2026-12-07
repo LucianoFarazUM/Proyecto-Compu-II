@@ -5,7 +5,7 @@ Este paquete agrupa todos los procesos del sistema:
 - ``telemetry.server``: receptor asyncio y plano de control.
 - ``telemetry.control``: gestor adaptativo (histéresis).
 - ``telemetry.workers``: tareas Celery de procesamiento/persistencia.
-- ``telemetry.persistence``: acceso a SQLite.
+- ``telemetry.persistence``: acceso a Postgres.
 - ``telemetry.api``: API REST y dashboard.
 """
 
