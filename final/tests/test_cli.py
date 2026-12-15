@@ -49,9 +49,8 @@ def test_unknown_subcommand_fails(capsys: pytest.CaptureFixture[str]) -> None:
 def test_stub_subcommand_reports_not_implemented(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # En Fase 1 los subcomandos existen, parsean flags, pero la lógica real
-    # todavía no está implementada. Deben salir con código 1.
-    assert main(["agent", "--server", "127.0.0.1:9000"]) == 1
+    # Los subcomandos no implementados deben salir con código 1 y mensaje claro.
+    assert main(["server", "--bind", "127.0.0.1:9000"]) == 1
     err = capsys.readouterr().err
     assert "aún no implementado" in err or "Fase" in err
 

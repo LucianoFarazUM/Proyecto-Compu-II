@@ -8,6 +8,9 @@ auth_token = "cambiar-esto"
 [server]
 bind = "0.0.0.0:9000"
 
+[agent]
+# agent_id = "host-1"
+
 [control]
 interval_normal    = 10
 interval_intensive = 1

@@ -94,6 +94,7 @@ class Settings:
     # Receptor / agente
     bind: str = DEFAULT_BIND
     server: str = ""  # destino del agente, ej. "10.0.0.5:9000"
+    agent_id: str = ""
     interval: int = DEFAULT_INTERVAL_NORMAL
 
     # API
@@ -152,6 +153,7 @@ _ENV_MAP: dict[str, tuple[Any, str]] = {
     "log_level": (_as_str, "TELEMETRY_LOG_LEVEL"),
     "bind": (_as_str, "TELEMETRY_BIND"),
     "server": (_as_str, "TELEMETRY_SERVER"),
+    "agent_id": (_as_str, "TELEMETRY_AGENT_ID"),
     "interval": (_as_int, "TELEMETRY_INTERVAL"),
     "api_host": (_as_str, "TELEMETRY_API_HOST"),
     "api_port": (_as_int, "TELEMETRY_API_PORT"),
@@ -244,7 +246,7 @@ def _toml_to_settings_dict(toml: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
 
     # Claves planas en la raíz del TOML.
-    for key in ("redis_url", "db_url", "auth_token", "log_level"):
+    for key in ("redis_url", "db_url", "auth_token", "log_level", "agent_id"):
         if key in toml:
             out[key] = toml[key]
     # Compatibilidad: db_path (SQLite legacy) -> db_url.
@@ -290,6 +292,7 @@ def _cli_overrides(args: argparse.Namespace | None) -> dict[str, Any]:
         "log_level",
         "bind",
         "server",
+        "agent_id",
         "interval",
         "api_host",
         "api_port",
@@ -404,6 +407,7 @@ def _apply_dict(settings: Settings, data: dict[str, Any]) -> Settings:
         "log_level",
         "bind",
         "server",
+        "agent_id",
         "interval",
         "api_host",
         "api_port",
@@ -444,6 +448,7 @@ def settings_as_log_dict(settings: Settings) -> dict[str, Any]:
         "log_level": settings.log_level,
         "bind": settings.bind,
         "server": settings.server,
+        "agent_id": settings.agent_id,
         "interval": settings.interval,
         "api_host": settings.api_host,
         "api_port": settings.api_port,

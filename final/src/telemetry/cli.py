@@ -33,17 +33,24 @@ RunFn = Callable[[argparse.Namespace, object], int]
 
 
 def _run_agent(args: argparse.Namespace, settings: object) -> int:
-    """Stub: la lógica real vive en la Fase 5."""
-    log.info(
-        "agent (stub): server=%s interval=%ss (lógica en Fase 5)",
-        settings.server,  # type: ignore[attr-defined]
-        settings.interval,  # type: ignore[attr-defined]
+    """Ejecuta el agente (Fase 5)."""
+    from .agent.client import AgentClient
+    import socket
+
+    server = settings.server  # type: ignore[attr-defined]
+    if not server:
+        print("telemetry agent: falta --server HOST:PORT", file=sys.stderr)
+        return 2
+    agent_id = settings.agent_id or socket.gethostname()  # type: ignore[attr-defined]
+    client = AgentClient.from_server_address(
+        server,
+        agent_id=agent_id,
+        auth_token=settings.auth_token,  # type: ignore[attr-defined]
+        interval=settings.interval,  # type: ignore[attr-defined]
     )
-    print(
-        "telemetry agent: aún no implementado (Fase 5). Flags parseados OK.",
-        file=sys.stderr,
-    )
-    return 1
+    log.info("agent: server=%s agent_id=%s interval=%ss session_id=%s", server, agent_id, settings.interval, client.state.session_id)  # type: ignore[attr-defined]
+    client.run()
+    return 0
 
 
 def _run_server(args: argparse.Namespace, settings: object) -> int:
@@ -193,6 +200,13 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="HOST:PORT",
         default=None,
         help="Dirección del servidor receptor (env: TELEMETRY_SERVER).",
+    )
+    agent.add_argument(
+        "--agent-id",
+        dest="agent_id",
+        metavar="ID",
+        default=None,
+        help="Identificador estable del agente (env: TELEMETRY_AGENT_ID).",
     )
     agent.add_argument(
         "--interval",
