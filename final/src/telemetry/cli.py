@@ -67,17 +67,24 @@ def _run_manager(args: argparse.Namespace, settings: object) -> int:
 
 
 def _run_worker(args: argparse.Namespace, settings: object) -> int:
-    """Stub: la lógica real vive en la Fase 4."""
-    log.info(
-        "worker (stub): queue=%s concurrency=%s",
-        settings.queue,  # type: ignore[attr-defined]
-        settings.concurrency,  # type: ignore[attr-defined]
-    )
-    print(
-        "telemetry worker: aún no implementado (Fase 4). Flags parseados OK.",
-        file=sys.stderr,
-    )
-    return 1
+    """Ejecuta el worker Celery (Fase 4)."""
+    from .celery_app import TASKS_QUEUE, create_celery_app
+
+    queue = settings.queue or TASKS_QUEUE  # type: ignore[attr-defined]
+    concurrency = int(settings.concurrency)  # type: ignore[attr-defined]
+    log.info("worker: queue=%s concurrency=%s", queue, concurrency)
+    celery_app = create_celery_app(settings)  # type: ignore[arg-type]
+    argv = [
+        "worker",
+        "--loglevel",
+        str(settings.log_level).lower(),  # type: ignore[attr-defined]
+        "-Q",
+        queue,
+        "-c",
+        str(concurrency),
+    ]
+    celery_app.worker_main(argv)
+    return 0
 
 
 def _run_api(args: argparse.Namespace, settings: object) -> int:
@@ -95,13 +102,13 @@ def _run_api(args: argparse.Namespace, settings: object) -> int:
 
 
 def _run_purge(args: argparse.Namespace, settings: object) -> int:
-    """Stub: la lógica real vive en la Fase 3."""
-    log.info("purge (stub): db=%s purge_days=%s", settings.db_url, settings.retention.purge_days)  # type: ignore[attr-defined]
-    print(
-        "telemetry purge: aún no implementado (Fase 3). Flags parseados OK.",
-        file=sys.stderr,
-    )
-    return 1
+    """Ejecuta la purga manual (Fase 4)."""
+    from .workers.tasks import run_purge
+
+    log.info("purge: db=%s purge_days=%s", settings.db_url, settings.retention.purge_days)  # type: ignore[attr-defined]
+    result = run_purge(settings)  # type: ignore[arg-type]
+    print(f"purge: deleted={result['deleted']} days={result['days']}")
+    return 0
 
 
 # ---------------------------------------------------------------------------
