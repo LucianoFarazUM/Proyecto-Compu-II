@@ -6,10 +6,10 @@ Breve informe de las decisiones estructurales del sistema. El detalle completo e
 ## Asincronismo vs. multiprocessing en el receptor
 El receptor usa **`asyncio`**, no un hilo/proceso por conexión. El trabajo es de I/O
 (esperar datos de muchos agentes) y las conexiones son persistentes y de baja actividad:
-un **event loop** administra miles de conexiones sin el coste de miles de hilos. El
-trabajo pesado de CPU **no** se hace en el loop: se deriva a Celery. Conclusión: `asyncio`
-para concurrencia de I/O; **multiprocessing** solo para el plano de control y para
-procesos con estado propio.
+un **event loop** administra muchas conexiones sin el coste de un hilo por agente. El
+trabajo pesado **no** se hace en el loop: se deriva a Celery. Conclusión: `asyncio` para
+concurrencia de I/O; **multiprocessing** solo para el plano de control y para procesos
+con estado propio.
 
 ## Por qué cola de tareas distribuidas (Celery + Redis)
 La consigna pide una **cola de tareas distribuidas**. `multiprocessing.Queue` es IPC
@@ -19,12 +19,14 @@ reserva `multiprocessing.Queue` para el **plano de control** (IPC OS-level genui
 tiene una justificación clara: el socket lo posee el proceso del receptor, así que los
 comandos del gestor deben cruzar procesos localmente.
 
-## Por qué un único escritor hacia SQLite
-Múltiples workers escribiendo SQLite generarían contención y bloqueos. Se rutea
-`persist_metric` a una cola **`persistence` con `concurrency=1`** (un solo escritor),
-garantizado por el routing de Celery. SQLite se configura en **WAL** para permitir lectores
-concurrentes (FastAPI) sin bloquear al escritor. La idempotencia
-(`UNIQUE(agent_id, session_id, seq)` + `INSERT OR IGNORE`) vuelve segura la reentrega de Celery.
+## Por qué Postgres y no un escritor único dedicado
+SQLite obligaba a un truco artificial: enrutar todas las escrituras a una cola
+`persistence` con `concurrency=1`, activar WAL/PRAGMAs y compartir un archivo por volumen.
+Con **Postgres** los writers son concurrentes de forma natural, así que desaparecen la
+cola `persistence`, el worker de persistencia dedicado y el `beat` que solo servía para
+purga. La idempotencia se mantiene con `UNIQUE(agent_id, session_id, seq)` y
+`INSERT ... ON CONFLICT DO NOTHING`. Si hay picos de carga, se escala el worker Celery
+normal (`-Q tasks`, `concurrency=N`).
 
 ## Por qué NDJSON
 TCP es un flujo de bytes y no conserva límites de mensaje. **NDJSON** (un JSON por línea
@@ -60,18 +62,16 @@ del loop (no `asyncio.Queue`, que no es segura entre hilos). El event loop nunca
 ## Eventos y comunicación entre contenedores
 Lo que no es una métrica (connect/disconnect/heartbeat/dropped y estado del agente) se
 entrega al **hilo publicador** (cola prioritaria `events_q`), que ejecuta `persist_event` /
-`update_agent_state` con routing a la cola `persistence`, sin pasar por `processing`, para
-que las escriba el mismo escritor único. El gestor también encola su historial de control
-(`control`/`ack`/`timeout`/`deferred`/`threshold`) a `persistence`. Como `api` y `server`
-corren en contenedores distintos, los contadores de `/stats` se comparten por un hash Redis
-(`telemetry:stats`): el server publica queue/drop/rate y el gestor publica
-`intensive_agents`. El override manual de control viaja por un canal Redis Pub/Sub
-(`control_override`) que escucha el Gestor Adaptativo.
+`update_agent_state` en la cola `tasks`, sin una cola de persistencia separada. El gestor
+también encola su historial de control (`control`/`ack`/`timeout`/`deferred`/`threshold`)
+en la misma cola. Como `api` y `server` corren en contenedores distintos, los contadores de
+`/stats` se comparten por un hash Redis (`telemetry:stats`): el server publica
+queue/drop/rate y el gestor publica `intensive_agents`. El override manual de control viaja
+por un canal Redis Pub/Sub (`control_override`) que escucha el Gestor Adaptativo.
 
-## Por qué SQLite (y su límite)
-SQLite es suficiente para un servidor único, sin infraestructura extra y con excelente
-soporte transaccional. Su límite es no ser un archivo de red: si se distribuye a varios
-hosts, corresponde migrar a PostgreSQL (anotado en `TODO.md`).
+## Purga sin beat
+La retención se ejecuta con `telemetry purge --days N` (manual o cron), no con Celery Beat.
+Esto evita un proceso extra y deja la responsabilidad en una operación explícita.
 
 ## Por qué token compartido (y su límite)
 Un **token** en `hello` (agente) y en `Authorization: Bearer` (API) resuelve el control de
@@ -81,4 +81,4 @@ asume LAN de confianza (ver `TODO.md`).
 ## Herramientas de la cátedra usadas
 Sockets concurrentes (receptor TCP), asincronismo de I/O (`asyncio`), IPC
 (`multiprocessing.Queue`), cola de tareas distribuidas (Celery + Redis) y parseo por CLI
-(`argparse`), más extras: SQLite, Docker y dashboard web.
+(`argparse`), más extras: Postgres, Docker y dashboard web.

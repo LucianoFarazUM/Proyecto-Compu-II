@@ -2,163 +2,182 @@
 
 Pipeline de Telemetría y Monitoreo Distribuido con Recolección Adaptativa.
 
-<img src="arquitectura.png" alt="Diagrama de arquitectura" width="100%" />
+> **Arquitectura actual:** Postgres reemplaza SQLite y elimina la complejidad que existía
+> solo por el single-writer de SQLite (`worker-persistence`, cola `persistence`, `beat`).
+> La cola de tareas distribuidas (Celery + Redis) y el IPC (`multiprocessing.Queue`) se
+> mantienen.
+
+<p align="center">
+  <img src="arquitectura.png" alt="Diagrama de arquitectura" width="100%" />
+</p>
 
 ## Diagrama (Mermaid)
 
-> GitHub renderiza Mermaid de forma nativa. El archivo `arquitectura.png` es el mismo
-> diagrama exportado como imagen para el informe/PDF.
-
 ```mermaid
 flowchart LR
-    subgraph HostMonitoreado["Host monitoreado (x N)"]
+    subgraph Hosts["Hosts monitoreados (N)"]
         A["Agente<br/>psutil + TCP client"]
     end
 
-    subgraph Servidor["Host del servidor"]
+    subgraph ServerHost["Host del servidor"]
         R["Receptor asyncio<br/>(sockets + sessions)"]
-        Q["Publisher<br/>queue.Queue(maxsize)<br/>+ hilo que hace .delay()"]
+        Q["Publisher (hilo)<br/>events_q prioritaria (no drop)<br/>metrics_q acotada (droppable)"]
         BR["Bridge IPC<br/>(hilo notifier)"]
-        M["Gestor Adaptativo<br/>(proceso, estado/histéresis)"]
+        M["Gestor Adaptativo<br/>(proceso spawn, histéresis)"]
     end
 
     subgraph Redis["Redis"]
-        B[("Broker/Backend<br/>+ pub/sub + telemetry:stats")]
+        B[("Broker/Backend Celery<br/>+ pub/sub + telemetry:stats")]
     end
 
-    subgraph Workers["Celery"]
-        P["worker processing<br/>concurrency=N"]
-        W["worker persistence<br/>concurrency=1"]
-        BT["beat (purga)"]
+    subgraph Workers["Celery (escalable)"]
+        W["worker -Q tasks<br/>concurrency=N"]
     end
 
-    DB[("SQLite (WAL)")]
+    DB[("Postgres<br/>metrics / events / agents")]
     API["FastAPI"]
     DASH["Dashboard web"]
 
-    A -- "TCP / NDJSON\n(metric, heartbeat)" --> R
-    R -- "control / ack" --> A
-    R -- "put_nowait (no bloquea)\nprocess_metric / persist_event / update_agent_state" --> Q
-    Q -- "hilo publicador: .delay()" --> B
-    B --> P
-    P -- "persist_metric (chain)" --> B
-    B --> W
-    W -- "INSERT OR IGNORE" --> DB
-    BT -- "DELETE old (schedule)" --> W
-    P -- "pub processed_metrics" --> B
-    B -- "pub/sub" --> M
+    A -- "TCP / NDJSON\nmetric, heartbeat, ack" --> R
+    R -- "control" --> A
+    R -- "put_nowait (no bloquea)" --> Q
+    Q -- ".delay() fuera del loop" --> B
+    B -- "tasks" --> W
+    W -- "SQL INSERT/UPSERT" --> DB
+    W -- "pub processed_metrics" --> B
+    B -- "sub processed_metrics" --> M
+    B -- "sub control_override" --> M
     M -- "comandos (mp.Queue)" --> BR
     BR -- "call_soon_threadsafe" --> R
-    R -- "status/ack (mp.Queue)" --> M
+    R -- "ack/timeout (mp.Queue)" --> M
+    M -- "persist_event.delay()\n(historial control)" --> B
     R -- "stats hash (cada X s)" --> B
-    M -- "stats intensive_agents" --> B
+    M -- "intensive_agents" --> B
     API -- "lee telemetry:stats" --> B
-    API -- "pub control override" --> B
-    B -- "control override" --> M
-    API -- "SQL (query_only)" --> DB
-    API -- "HTTP JSON" --> DASH
+    API -- "pub control_override" --> B
+    API -- "SQL (lectura)" --> DB
+    DASH -- "HTTP JSON (polling) + Bearer" --> API
 ```
 
 ## Nodos y conectividad
 
 | Origen → destino | Mecanismo | Propósito |
 |---|---|---|
-| Agente → receptor | TCP persistente (NDJSON) | Envío de métricas y heartbeats |
+| Agente → receptor | TCP persistente (NDJSON) | Métricas y heartbeats |
 | Receptor → agente | TCP persistente | Comandos de control y confirmaciones |
-| Receptor → Publisher | `queue.Queue(maxsize)` thread-safe (en proceso) | Encolar con `put_nowait()` sin bloquear el event loop |
-| Publisher (hilo) → cola `processing` | Celery `.delay()` (síncrono, fuera del loop) | Publicar `process_metric` |
-| Publisher (hilo) → cola `persistence` | Celery `.delay()` (síncrono, fuera del loop) | Publicar `persist_event` / `update_agent_state` (connect/disconnect/heartbeat throttled/dropped y estado) |
-| Worker processing → Redis | Pub/Sub | Publicar resumen procesado para el gestor |
-| Worker processing → cola `persistence` | Routing Celery (chain) | Entregar métricas procesadas al escritor |
-| Worker persistence → SQLite | SQL (transacciones) | Insertar métricas/eventos (escritor único) |
-| Beat → cola `persistence` | Schedule Celery | Disparar la purga de datos antiguos |
-| Gestor ↔ receptor | **IPC** (`multiprocessing.Queue`) | Comandos y estado de comandos |
-| Receptor → Redis (`telemetry:stats`) | Hash (escritura periódica) | Publicar `queue_depth`/`dropped`/`rate_limited` |
-| Gestor → Redis (`telemetry:stats`) | Hash (escritura periódica) | Publicar `intensive_agents` (vive en la RAM del gestor) |
-| Gestor → cola `persistence` | Celery `persist_event` (routing) | Historial `control`/`ack`/`timeout`/`deferred`/`threshold` |
-| FastAPI → Redis (`telemetry:stats`) | Hash (lectura) | `/stats` entre contenedores |
-| FastAPI → Redis Pub/Sub | Pub/Sub | Override manual de control → Gestor |
-| FastAPI → SQLite | SQL (`query_only`, volumen rw) | Consultas para el dashboard |
-| Dashboard → FastAPI | HTTP (REST, polling) | Visualización |
+| Receptor → Publisher | `queue.Queue` thread-safe (en proceso) | `put_nowait()` sin bloquear el event loop |
+| Publisher (hilo) → Redis/Celery | `.delay()` síncrono, fuera del loop | Publicar `process_metric` / `persist_event` / `update_agent_state` |
+| Worker → Postgres | SQL (transacción) | Persistir métricas/eventos/estado (idempotente) |
+| Worker → Redis | Pub/Sub (`processed_metrics`) | Resumen para el gestor |
+| Gestor ↔ receptor | **IPC** `multiprocessing.Queue` (dos colas) | Comandos y resultados (`ack`/timeout) por `command_id` |
+| Gestor → Redis/Celery | `.delay()` (`persist_event`) | Historial `control/ack/timeout/deferred/threshold` |
+| Receptor/Gestor → Redis (`telemetry:stats`) | Hash (escritura periódica) | Contadores para `/stats` entre contenedores |
+| API → Redis (`telemetry:stats`) | Hash (lectura) | Endpoint `/stats` |
+| API → Redis Pub/Sub (`control_override`) | Pub/Sub | Override manual → Gestor |
+| API → Postgres | SQL (lectura) | Consultas para dashboard |
+| Dashboard → API | HTTP REST (polling) | Visualización y control |
 
-## Por qué esta separación
+## Componentes
 
-- La **recepción** (I/O de red, muchas conexiones) queda en un proceso `asyncio` que no
-  hace trabajo pesado: solo framing, validación básica y encolado.
-- El **procesamiento** es paralelo y distribuible vía **Celery**, desacoplado del
-  receptor por una cola de tareas (Redis).
-- La **persistencia** tiene un **único escritor** (cola `persistence`, `concurrency=1`),
-  lo que evita contención sobre SQLite.
-- El **control** se decide en un componente con **estado** (gestor adaptativo) y viaja al
-  receptor por **IPC**, porque el socket lo posee el proceso del receptor.
+| Componente | Rol | Escala |
+|---|---|---|
+| **Agente** | Recolecta CPU/RAM/disco (`psutil`), envía NDJSON, aplica `control`, responde `ack` | 1 por host |
+| **Receptor (asyncio)** | Conexiones concurrentes, framing/validación/auth/rate-limit/backpressure; no toca DB | 1 proceso |
+| **Publisher (hilo)** | Único punto del receptor que hace `.delay()`; consume `events_q`/`metrics_q` | 1 hilo |
+| **Notifier (hilo)** | Drena `mp.Queue` de comandos y entrega al loop con `call_soon_threadsafe` | 1 hilo |
+| **Gestor Adaptativo** | Estado + histéresis + cupo; dueño de la decisión | 1 proceso (`spawn`, mismo host que receptor) |
+| **Worker Celery** | Procesa métricas, persiste en Postgres, publica `processed_metrics`, ejecuta `purge` | N (escalable) |
+| **Redis** | Broker/backend Celery + pub/sub + `telemetry:stats` | 1 |
+| **Postgres** | Persistencia (`metrics`, `events`, `agents`) | 1 |
+| **FastAPI** | REST + auth Bearer + lectura de Postgres/Redis | 1 |
+| **Dashboard** | UI polling; token en `sessionStorage` | estático/servido por API |
 
-## Asincronismo, concurrencia y paralelismo (dónde está cada uno)
+## Cómo funciona, paso a paso
 
-- **Concurrencia de I/O:** event loop de `asyncio` con una tarea por sesión de agente.
-- **Paralelismo de CPU:** workers de Celery (procesos) consumiendo la cola `processing`.
-- **Serialización de escritura:** un solo worker de persistencia (`concurrency=1`).
-- **IPC local:** `multiprocessing.Queue` entre gestor adaptativo y receptor (mismo host).
-- **Mensajería distribuida:** Redis como broker/backend y canal pub/sub.
+La imagen se lee **de izquierda a derecha**: hosts monitoreados → host del servidor →
+Redis/Celery/Postgres → API/dashboard. El gestor adaptativo vive dentro del host del
+servidor.
 
-## Puente `asyncio` ↔ `multiprocessing.Queue`
+1. **Agentes (×N).** Cada host monitoreado corre un agente con `psutil`; mantiene una
+   conexión TCP persistente y envía NDJSON con métricas, heartbeats y `ack`. También recibe
+   comandos `control`.
+2. **Receptor asyncio.** Acepta conexiones concurrentes, reconstruye líneas, valida
+   esquema/versión/token, aplica rate-limit y backpressure. **No toca la base ni llama a
+   Celery desde el event loop.**
+3. **Colas internas y publisher.** El receptor encola con `put_nowait()` en `events_q`
+   (prioritaria, no descartable) y `metrics_q` (acotada, droppable). Un hilo publisher
+   consume ambas y ejecuta `.delay()` fuera del loop; así una Redis lenta no congela a los
+   agentes.
+4. **Redis.** Es broker/backend de Celery, canal Pub/Sub (`processed_metrics`,
+   `control_override`) y hash `telemetry:stats` con contadores para `/stats`.
+5. **Worker Celery.** Consume la cola `tasks` con `concurrency=N`, es stateless y escala
+   horizontalmente. Procesa métricas, persiste eventos/estado, ejecuta `purge` y publica
+   `processed_metrics`.
+6. **Postgres.** Persiste `metrics`, `events` y `agents`; admite writers concurrentes. La
+   idempotencia usa `UNIQUE(agent_id, session_id, seq)` + `ON CONFLICT DO NOTHING`.
+7. **Gestor Adaptativo.** Proceso `spawn` en el mismo host que el receptor. Se suscribe a
+   `processed_metrics` y `control_override`, aplica histéresis (90/75), `min_dwell` y cupo
+   de intensivos, y emite comandos con `command_id`.
+8. **IPC y notifier.** El gestor manda comandos por `mp.Queue`; un hilo notifier los
+   entrega al loop con `call_soon_threadsafe` y el receptor los escribe en el socket. Los
+   `ack`/timeout vuelven al gestor por otra cola.
+9. **FastAPI.** Expone REST con Bearer token, lee Postgres y `telemetry:stats`, y publica
+   overrides manuales en `control_override`.
+10. **Dashboard.** Consume la API por HTTP con polling y guarda el token en
+    `sessionStorage`, nunca en el código.
 
-El receptor **no** llama a `queue.get()` dentro del event loop (lo bloquearía). En su
-lugar, un **hilo notifier** bloquea en `queue.get(timeout=...)` y entrega los comandos al
-loop con `loop.call_soon_threadsafe(...)`. Así se conserva la no-bloqueabilidad y se
-mantiene el orden de los comandos.
+**Flujo de una métrica:** agente → TCP → receptor → `metrics_q` → publisher →
+`process_metric` → worker → Postgres → `processed_metrics` → gestor. El control sigue el
+camino inverso: gestor → IPC → notifier → receptor → agente → `ack` → gestor.
 
-## Puente `asyncio` ↔ Celery (hilo publicador)
+**Flujo de control manual:** dashboard → API → Redis `control_override` → gestor → mismo
+camino de control.
 
-Llamar `process_metric.delay()` directamente dentro del event loop es riesgoso: el cliente
-de Celery/kombu es **síncrono** y, si Redis tiene latencia o se cae momentáneamente, la
-llamada **bloquea el hilo del event loop** y congela todas las conexiones TCP y heartbeats
-de los agentes. Por eso el receptor **no** llama `.delay()`: el event loop hace
-`put_nowait()` (no bloqueante) sobre una **cola thread-safe** `queue.Queue(maxsize)` y un
-**hilo publicador** dedicado la consume y ejecuta el `.delay()` síncrono fuera del loop.
-(No se usa `asyncio.Queue` para esto: **no** es segura para ser consumida desde otro hilo.)
-El event loop **jamás** se bloquea por la latencia de Redis y, al haber un único
-consumidor, se preserva el orden de encolado.
+**Purga:** `telemetry purge --days N` manual o por cron; **no hay Celery Beat**.
 
-## Eventos y estado de agentes → SQLite
+## Qué se eliminó (y por qué)
 
-El receptor no escribe en SQLite, pero sí detecta `connect`, `disconnect`, `heartbeat` y
-`dropped`. Para persistirlos, entrega tareas livianas al **hilo publicador** (cola
-`events_q` prioritaria), que ejecuta `persist_event.delay()` y `update_agent_state.delay()`
-con routing a la cola `persistence` (sin pasar por `processing`). El `heartbeat` se
-actualiza **inline en RAM**; para no escribir una fila en cada latido, `update_agent_state`
-se encola de forma **throttled** (cada N s) y en `connect`/`disconnect`. Así el **escritor
-único** sigue siendo el único que toca la base y queda un camino explícito para todo lo que
-no es una métrica.
+| Antes | Ahora | Motivo |
+|---|---|---|
+| SQLite + WAL + PRAGMAs + volumen compartido | **Postgres** | DB real multi-conexión; elimina parches de single-writer |
+| `worker-persistence` (`concurrency=1`) + cola `persistence` | **worker Celery normal (escalable)** | El escritor único era solo por SQLite; Postgres maneja concurrencia |
+| `beat` (purga periódica) | **`telemetry purge --days N`** (manual/cron) | Proceso extra innecesario para el alcance |
+| `INSERT OR IGNORE` / `PRAGMA query_only` | **`ON CONFLICT DO NOTHING`** / SQL normal | Semántica equivalente, nativa de Postgres |
 
-## Comunicación entre contenedores `api` y `server`
+## Flujos clave
 
-`api` y `server` corren en **contenedores distintos**, así que no comparten RAM:
+### A) Métrica
+Agente → TCP → receptor (valida, `put_nowait` en `metrics_q`) → publisher `.delay(process_metric)` → worker Celery:
+valida/normaliza/derivados → `INSERT ... ON CONFLICT DO NOTHING` en Postgres → publica `processed_metrics` → gestor decide.
 
-- Los contadores de `/stats` viven en RAM de **dos** procesos: el **server** publica
-  `queue_depth`, `dropped_metrics_total`, `rate_limited_total`, y el **gestor** publica
-  `intensive_agents`. Ambos **vuelcan cada X s** en el hash Redis `telemetry:stats`, y
-  FastAPI los **lee de ahí**.
-- El override manual (`POST /agents/{id}/control`) lo **publica FastAPI en un canal Redis
-  Pub/Sub** (`control_override`) que también escucha el **Gestor Adaptativo**; este lo
-  traduce en un comando que viaja al receptor por `mp.Queue` y de ahí al agente.
+### B) Evento / estado de agente
+Receptor detecta connect/disconnect/heartbeat/dropped → `put_nowait` en `events_q` (prioritaria, no droppable) →
+publisher `.delay(persist_event/update_agent_state)` → worker escribe en Postgres.
+Heartbeat se atiende inline en RAM; `update_agent_state` se persiste **throttled**.
+
+### C) Control adaptativo
+`processed_metrics` → gestor (histéresis 90/75, sustain, `min_dwell`, `max_intensive_agents`) → `mp.Queue` →
+notifier → socket → agente → `ack` → `mp.Queue` → gestor. Historial de control persistido como `persist_event`.
+
+### D) Override manual
+Dashboard `POST /agents/{id}/control` (Bearer) → API publica `control_override` → gestor → mismo camino que C.
+
+### E) Purga (sin beat)
+`telemetry purge --days 7` (manual) o cron/timer externo. Sin proceso Celery Beat.
+
+## Backpressure (se mantiene)
+
+- `events_q`: **prioritaria, no descartable** (control/liveness/eventos).
+- `metrics_q`: **acotada, droppable** (`put_nowait`, contadores `dropped`/`rate_limited`).
+- Heartbeat atendido inline; control por `mp.Queue` (nunca se descarta).
+- El receptor nunca llama `.delay()` ni toca DB en el event loop.
 
 ## Despliegue (docker-compose)
 
-| Servicio | Rol | Nota |
-|---|---|---|
-| `redis` | broker/backend + pub/sub | healthcheck |
-| `server` | receptor asyncio **+ gestor adaptativo** (subproceso `multiprocessing`) | expone TCP `:9000` |
-| `worker-processing` | Celery `-Q processing` | `--concurrency=N`, escalable |
-| `worker-persistence` | Celery `-Q persistence --concurrency=1` | **única instancia**; volumen SQLite |
-| `beat` | tareas periódicas (purga) | dispara la purga en la cola `persistence` |
-| `api` | FastAPI/uvicorn | volumen SQLite **rw** + `PRAGMA query_only=1` (WAL necesita `-wal`/`-shm`); expone `:8000` |
-| `agent` (perfil demo) | agentes simulados | pruebas manuales/demo |
+Servicios: `postgres`, `redis`, `server` (receptor+gestor), `worker` (escalable), `api`, `agent` (profile demo).
+Volumen: `pgdata` (Postgres). No se comparte archivo SQLite.
 
-**Restricciones que se respetan:**
-- El gestor adaptativo corre en **el mismo host/contenedor** que el receptor (comparten
-  `mp.Queue`). No puede ser un contenedor separado. Se crea con contexto **`spawn`** para
-  evitar problemas de `fork` con el event loop y los hilos activos.
-- `worker-persistence` **no se escala** (rompería el escritor único).
-- SQLite vive en un volumen local; la API y el escritor lo comparten **rw** (WAL requiere
-  acceso a `-wal`/`-shm`), pero la API abre en modo `query_only` y no escribe. Multi-host
-  implicaría migrar a Postgres (ver `TODO.md`).
+**Restricciones:**
+- El gestor corre en el **mismo host/proceso-contenedor** que el receptor (comparten `mp.Queue`). Se crea con `spawn`.
+- `worker` **sí** escala (ya no hay escritor único).
+- Purga manual/cron, sin `beat`.

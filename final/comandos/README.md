@@ -3,25 +3,25 @@
 Guía paso a paso para instalar, verificar y ejecutar el proyecto por fases.
 Cada bloque indica **desde qué carpeta** correrlo y qué se espera ver.
 
-> Nota: hasta Fase 1 los subcomandos son stubs (parsean config y salen con
-> código 1). A medida que se implementen fases, se agregan acá los comandos
-> reales.
+> Nota: hasta la Fase 3 inclusive los subcomandos son stubs (parsean config y
+> salen con código 1). A medida que se implementen fases, se agregan acá los
+> comandos reales.
 
 ## 0. Preparar entorno (una vez)
 
 Desde la raíz del repo:
 
 ```bash
-cd "/home/luciano/Descargas/proyecto compu 2/Proyecto-Compu-II/Proyecto-Compu-II"
+cd "/home/luciano/Descargas/proyecto compu 2/Proyecto-Compu-II"
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -e "final/[dev]"
+pip install -e "./final[dev]"
 ```
 
 Para sesiones siguientes (solo activar):
 
 ```bash
-cd "/home/luciano/Descargas/proyecto compu 2/Proyecto-Compu-II/Proyecto-Compu-II"
+cd "/home/luciano/Descargas/proyecto compu 2/Proyecto-Compu-II"
 source .venv/bin/activate
 ```
 
@@ -35,8 +35,8 @@ telemetry agent --help
 python -m telemetry --help
 ```
 
-Esperado: `telemetry 0.1.0` y los 7 subcomandos (`agent`, `server`, `manager`,
-`worker`, `beat`, `api`, `purge`).
+Esperado: `telemetry 0.1.0` y los 6 subcomandos (`agent`, `server`, `manager`,
+`worker`, `api`, `purge`).
 
 ## 2. Ejecutar stubs con config (Fase 1)
 
@@ -46,7 +46,7 @@ configuran logging y salen con código 1 indicando la fase pendiente.
 ```bash
 telemetry agent --server 127.0.0.1:9000 --interval 10 --auth-token MI_TOKEN
 telemetry server --bind 0.0.0.0:9000 --log-level DEBUG
-telemetry worker --queue processing --concurrency 4
+telemetry worker --queue tasks --concurrency 4
 telemetry api --host 0.0.0.0 --port 8000
 ```
 
@@ -91,7 +91,7 @@ cd final
 PYTHONPATH=src python3 -m pytest -q
 ```
 
-Esperado (Fase 1): `30 passed`.
+Esperado (Fases 1–3): `66 passed`.
 
 ## 5. Docker (imagen base)
 
@@ -107,9 +107,10 @@ docker run --rm telemetry:dev server --bind 0.0.0.0:9000
 
 ## 6. Fases pendientes (se completan más adelante)
 
-- **Fase 2**: pruebas del protocolo NDJSON.
-- **Fase 3**: inicialización SQLite / `telemetry purge`.
-- **Fase 4**: Redis + Celery worker/beat.
+Fases 1–3 completadas: paquete/CLI/configuración, protocolo NDJSON y persistencia
+Postgres.
+
+- **Fase 4**: Redis + Celery worker (cola `tasks`, escalable).
 - **Fase 5**: `telemetry agent` enviando métricas reales.
 - **Fase 6**: `telemetry server` receptor asyncio.
 - **Fase 7**: gestor adaptativo / control.

@@ -19,118 +19,123 @@
   <text x="135" y="311" font-size="12" text-anchor="middle" fill="#7a2e00">psutil + TCP</text>
 
   <!-- Receptor -->
-  <rect x="340" y="175" width="210" height="160" rx="12" fill="#a5d8ff" stroke="#1864ab" stroke-width="2"/>
-  <text x="445" y="203" font-size="15" font-weight="bold" text-anchor="middle" fill="#0b3d6b">Receptor asyncio</text>
-  <text x="445" y="225" font-size="12" text-anchor="middle" fill="#0b3d6b">sockets + sesiones</text>
-  <text x="445" y="245" font-size="12" text-anchor="middle" fill="#0b3d6b">framing NDJSON</text>
-  <rect x="365" y="262" width="160" height="50" rx="8" fill="#ffffff" stroke="#1864ab" stroke-width="1.5"/>
-  <text x="445" y="283" font-size="12" font-weight="bold" text-anchor="middle" fill="#0b3d6b">Bridge IPC</text>
-  <text x="445" y="300" font-size="11" text-anchor="middle" fill="#0b3d6b">hilo notifier</text>
+  <rect x="340" y="160" width="220" height="190" rx="12" fill="#a5d8ff" stroke="#1864ab" stroke-width="2"/>
+  <text x="450" y="188" font-size="15" font-weight="bold" text-anchor="middle" fill="#0b3d6b">Receptor asyncio</text>
+  <text x="450" y="210" font-size="12" text-anchor="middle" fill="#0b3d6b">sockets + sesiones + framing</text>
+  <rect x="365" y="225" width="170" height="48" rx="8" fill="#ffffff" stroke="#1864ab" stroke-width="1.5"/>
+  <text x="450" y="245" font-size="12" font-weight="bold" text-anchor="middle" fill="#0b3d6b">Publisher (hilo)</text>
+  <text x="450" y="262" font-size="10.5" text-anchor="middle" fill="#0b3d6b">events_q / metrics_q → .delay()</text>
+  <rect x="365" y="286" width="170" height="45" rx="8" fill="#ffffff" stroke="#1864ab" stroke-width="1.5"/>
+  <text x="450" y="306" font-size="12" font-weight="bold" text-anchor="middle" fill="#0b3d6b">Bridge IPC</text>
+  <text x="450" y="322" font-size="10.5" text-anchor="middle" fill="#0b3d6b">hilo notifier</text>
 
   <!-- Gestor -->
-  <rect x="340" y="430" width="210" height="150" rx="12" fill="#b2f2bb" stroke="#2b8a3e" stroke-width="2"/>
-  <text x="445" y="460" font-size="15" font-weight="bold" text-anchor="middle" fill="#1b5e20">Gestor Adaptativo</text>
-  <text x="445" y="482" font-size="12" text-anchor="middle" fill="#1b5e20">proceso · con estado</text>
-  <text x="445" y="501" font-size="12" text-anchor="middle" fill="#1b5e20">histéresis · min_dwell</text>
-  <text x="445" y="520" font-size="12" text-anchor="middle" fill="#1b5e20">cupo intensivo</text>
+  <rect x="340" y="440" width="220" height="150" rx="12" fill="#b2f2bb" stroke="#2b8a3e" stroke-width="2"/>
+  <text x="450" y="470" font-size="15" font-weight="bold" text-anchor="middle" fill="#1b5e20">Gestor Adaptativo</text>
+  <text x="450" y="492" font-size="12" text-anchor="middle" fill="#1b5e20">proceso spawn · con estado</text>
+  <text x="450" y="511" font-size="12" text-anchor="middle" fill="#1b5e20">histéresis · min_dwell</text>
+  <text x="450" y="530" font-size="12" text-anchor="middle" fill="#1b5e20">cupo intensivo</text>
+  <text x="450" y="549" font-size="11" text-anchor="middle" fill="#1b5e20">persist_event(control/ack/...)</text>
 
   <!-- Redis -->
-  <rect x="650" y="120" width="200" height="110" rx="12" fill="#ffc9c9" stroke="#c92a2a" stroke-width="2"/>
-  <text x="750" y="150" font-size="15" font-weight="bold" text-anchor="middle" fill="#7a0b0b">Redis</text>
-  <text x="750" y="172" font-size="12" text-anchor="middle" fill="#7a0b0b">broker / backend</text>
-  <text x="750" y="191" font-size="12" text-anchor="middle" fill="#7a0b0b">+ pub/sub</text>
+  <rect x="660" y="130" width="210" height="125" rx="12" fill="#ffc9c9" stroke="#c92a2a" stroke-width="2"/>
+  <text x="765" y="160" font-size="15" font-weight="bold" text-anchor="middle" fill="#7a0b0b">Redis</text>
+  <text x="765" y="182" font-size="12" text-anchor="middle" fill="#7a0b0b">broker / backend Celery</text>
+  <text x="765" y="201" font-size="12" text-anchor="middle" fill="#7a0b0b">pub/sub (processed, control)</text>
+  <text x="765" y="220" font-size="12" text-anchor="middle" fill="#7a0b0b">hash telemetry:stats</text>
 
-  <!-- processing -->
-  <rect x="650" y="290" width="200" height="85" rx="12" fill="#d0bfff" stroke="#6741d9" stroke-width="2"/>
-  <text x="750" y="320" font-size="14" font-weight="bold" text-anchor="middle" fill="#3b1f7a">worker processing</text>
-  <text x="750" y="340" font-size="12" text-anchor="middle" fill="#3b1f7a">Celery · c = N</text>
-  <text x="750" y="358" font-size="11" text-anchor="middle" fill="#3b1f7a">stateless</text>
+  <!-- worker -->
+  <rect x="660" y="340" width="210" height="110" rx="12" fill="#d0bfff" stroke="#6741d9" stroke-width="2"/>
+  <text x="765" y="372" font-size="14" font-weight="bold" text-anchor="middle" fill="#3b1f7a">worker Celery</text>
+  <text x="765" y="394" font-size="12" text-anchor="middle" fill="#3b1f7a">cola tasks · concurrency=N</text>
+  <text x="765" y="414" font-size="11" text-anchor="middle" fill="#3b1f7a">process/persist/upsert/purge</text>
+  <text x="765" y="432" font-size="11" text-anchor="middle" fill="#3b1f7a">stateless · escalable</text>
 
-  <!-- persistence -->
-  <rect x="650" y="420" width="200" height="85" rx="12" fill="#d0bfff" stroke="#6741d9" stroke-width="2"/>
-  <text x="750" y="450" font-size="14" font-weight="bold" text-anchor="middle" fill="#3b1f7a">worker persistence</text>
-  <text x="750" y="470" font-size="12" text-anchor="middle" fill="#3b1f7a">Celery · c = 1</text>
-  <text x="750" y="488" font-size="11" text-anchor="middle" fill="#3b1f7a">escritor único</text>
-
-  <!-- beat -->
-  <rect x="650" y="550" width="200" height="70" rx="12" fill="#d0bfff" stroke="#6741d9" stroke-width="2"/>
-  <text x="750" y="580" font-size="14" font-weight="bold" text-anchor="middle" fill="#3b1f7a">beat</text>
-  <text x="750" y="600" font-size="12" text-anchor="middle" fill="#3b1f7a">purga (schedule)</text>
-
-  <!-- SQLite -->
-  <rect x="950" y="410" width="160" height="105" rx="12" fill="#ffe066" stroke="#b08800" stroke-width="2"/>
-  <text x="1030" y="440" font-size="15" font-weight="bold" text-anchor="middle" fill="#5c4500">SQLite</text>
-  <text x="1030" y="462" font-size="12" text-anchor="middle" fill="#5c4500">WAL</text>
-  <text x="1030" y="481" font-size="12" text-anchor="middle" fill="#5c4500">metrics · events · agents</text>
+  <!-- Postgres -->
+  <rect x="960" y="390" width="170" height="110" rx="12" fill="#ffe066" stroke="#b08800" stroke-width="2"/>
+  <text x="1045" y="420" font-size="15" font-weight="bold" text-anchor="middle" fill="#5c4500">Postgres</text>
+  <text x="1045" y="442" font-size="12" text-anchor="middle" fill="#5c4500">metrics · events · agents</text>
+  <text x="1045" y="462" font-size="11" text-anchor="middle" fill="#5c4500">UNIQUE + ON CONFLICT</text>
+  <text x="1045" y="480" font-size="11" text-anchor="middle" fill="#5c4500">writers concurrentes</text>
 
   <!-- FastAPI -->
-  <rect x="1170" y="410" width="150" height="80" rx="12" fill="#99e9f2" stroke="#0b7285" stroke-width="2"/>
-  <text x="1245" y="440" font-size="15" font-weight="bold" text-anchor="middle" fill="#04414d">FastAPI</text>
-  <text x="1245" y="462" font-size="12" text-anchor="middle" fill="#04414d">REST · query_only</text>
+  <rect x="1190" y="400" width="150" height="90" rx="12" fill="#99e9f2" stroke="#0b7285" stroke-width="2"/>
+  <text x="1265" y="430" font-size="15" font-weight="bold" text-anchor="middle" fill="#04414d">FastAPI</text>
+  <text x="1265" y="452" font-size="12" text-anchor="middle" fill="#04414d">REST + Bearer</text>
+  <text x="1265" y="470" font-size="11" text-anchor="middle" fill="#04414d">lee Postgres/Redis</text>
 
   <!-- Dashboard -->
-  <rect x="1370" y="410" width="170" height="80" rx="12" fill="#99e9f2" stroke="#0b7285" stroke-width="2"/>
-  <text x="1455" y="440" font-size="15" font-weight="bold" text-anchor="middle" fill="#04414d">Dashboard</text>
-  <text x="1455" y="462" font-size="12" text-anchor="middle" fill="#04414d">web · polling</text>
+  <rect x="1390" y="400" width="170" height="90" rx="12" fill="#99e9f2" stroke="#0b7285" stroke-width="2"/>
+  <text x="1475" y="430" font-size="15" font-weight="bold" text-anchor="middle" fill="#04414d">Dashboard</text>
+  <text x="1475" y="452" font-size="12" text-anchor="middle" fill="#04414d">web · polling</text>
+  <text x="1475" y="470" font-size="11" text-anchor="middle" fill="#04414d">token en sessionStorage</text>
 
   <!-- Arrows -->
-  <line x1="230" y1="255" x2="338" y2="245" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
-  <text x="252" y="236" font-size="11" fill="#333">TCP / NDJSON</text>
+  <line x1="230" y1="260" x2="338" y2="250" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="248" y="240" font-size="11" fill="#333">TCP / NDJSON</text>
 
-  <line x1="338" y1="288" x2="232" y2="298" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/>
-  <text x="250" y="318" font-size="11" fill="#666">control / ack</text>
+  <line x1="338" y1="300" x2="232" y2="310" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/>
+  <text x="248" y="330" font-size="11" fill="#666">control / ack</text>
 
-  <line x1="550" y1="235" x2="648" y2="195" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
-  <text x="545" y="200" font-size="11" fill="#333">encola (queue.Queue)</text>
-  <text x="556" y="214" font-size="10" fill="#333">→ hilo publicador → .delay()</text>
+  <line x1="560" y1="245" x2="658" y2="210" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="552" y="210" font-size="11" fill="#333">.delay() (hilo pub)</text>
 
-  <line x1="705" y1="230" x2="705" y2="288" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
-  <text x="712" y="262" font-size="11" fill="#333">dequeue</text>
+  <line x1="735" y1="255" x2="735" y2="338" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="742" y="300" font-size="11" fill="#333">tareas (tasks)</text>
 
-  <line x1="755" y1="375" x2="755" y2="418" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
-  <text x="762" y="400" font-size="11" fill="#333">persist_metric</text>
+  <line x1="870" y1="415" x2="958" y2="435" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="875" y="410" font-size="11" fill="#333">SQL / ON CONFLICT</text>
 
-  <line x1="850" y1="455" x2="948" y2="462" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
-  <text x="855" y="447" font-size="11" fill="#333">INSERT OR IGNORE</text>
+  <line x1="800" y1="340" x2="800" y2="257" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/>
+  <text x="808" y="300" font-size="11" fill="#666">pub processed_metrics</text>
 
-  <line x1="735" y1="550" x2="735" y2="507" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
-  <text x="742" y="532" font-size="11" fill="#333">schedule</text>
+  <!-- Redis -> Gestor pub/sub -->
+  <path d="M660,200 L620,200 L620,500 L562,500" fill="none" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/>
+  <text x="568" y="360" font-size="11" fill="#666">pub/sub processed</text>
+  <text x="568" y="374" font-size="11" fill="#666">+ control_override</text>
 
-  <line x1="800" y1="290" x2="800" y2="232" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/>
-  <text x="808" y="262" font-size="11" fill="#666">pub</text>
+  <!-- Gestor -> Redis persist_event / stats -->
+  <path d="M560,560 L900,560 L900,245 L872,245" fill="none" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="700" y="578" font-size="11" fill="#333">persist_event.delay() (historial control) + stats</text>
 
-  <!-- Redis -> Gestor pub/sub (orthogonal) -->
-  <path d="M650,210 L612,210 L612,505 L552,505" fill="none" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/>
-  <text x="618" y="360" font-size="11" fill="#666">pub/sub</text>
+  <!-- Server -> Redis stats -->
+  <path d="M500,160 L500,105 L765,105 L765,128" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#arr)"/>
+  <text x="540" y="100" font-size="11" fill="#333">stats hash (server)</text>
+
+  <!-- API <-> Redis -->
+  <path d="M1240,400 L1240,170 L872,170" fill="none" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/>
+  <text x="1085" y="162" font-size="11" fill="#666">lee telemetry:stats / pub control_override</text>
 
   <!-- IPC between Gestor and Receptor -->
-  <line x1="420" y1="430" x2="420" y2="337" stroke="#1b5e20" stroke-width="2.5" marker-end="url(#arr)"/>
-  <line x1="470" y1="337" x2="470" y2="428" stroke="#1864ab" stroke-width="2.5" marker-end="url(#arr)"/>
-  <text x="300" y="392" font-size="12" font-weight="bold" fill="#1b1b1b">IPC</text>
-  <text x="300" y="408" font-size="11" fill="#1b1b1b">mp.Queue</text>
+  <line x1="425" y1="440" x2="425" y2="352" stroke="#1b5e20" stroke-width="2.5" marker-end="url(#arr)"/>
+  <line x1="475" y1="352" x2="475" y2="438" stroke="#1864ab" stroke-width="2.5" marker-end="url(#arr)"/>
+  <text x="300" y="402" font-size="12" font-weight="bold" fill="#1b1b1b">IPC</text>
+  <text x="300" y="418" font-size="11" fill="#1b1b1b">mp.Queue</text>
+  <text x="300" y="432" font-size="10" fill="#1b1b1b">cmd / ack</text>
 
-  <line x1="1110" y1="450" x2="1168" y2="450" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
-  <line x1="1320" y1="450" x2="1368" y2="450" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="1130" y1="445" x2="1188" y2="445" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="1138" y="438" font-size="10" fill="#333">SQL</text>
+  <line x1="1340" y1="445" x2="1388" y2="445" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="1344" y="438" font-size="10" fill="#333">HTTP</text>
 
   <!-- Legend -->
   <text x="40" y="665" font-size="14" font-weight="bold" fill="#1b1b1b">Leyenda</text>
-  <rect x="40" y="680" width="18" height="14" fill="#a5d8ff" stroke="#1864ab"/><text x="66" y="692" font-size="12" fill="#333">I/O asíncrono (asyncio)</text>
-  <rect x="40" y="704" width="18" height="14" fill="#d0bfff" stroke="#6741d9"/><text x="66" y="716" font-size="12" fill="#333">Cola de tareas distribuidas (Celery)</text>
-  <rect x="40" y="728" width="18" height="14" fill="#b2f2bb" stroke="#2b8a3e"/><text x="66" y="740" font-size="12" fill="#333">Proceso con estado</text>
-  <rect x="40" y="752" width="18" height="14" fill="#ffc9c9" stroke="#c92a2a"/><text x="66" y="764" font-size="12" fill="#333">Broker / pub-sub (Redis)</text>
-  <line x1="300" y1="687" x2="340" y2="687" stroke="#333" stroke-width="2" marker-end="url(#arr)"/><text x="348" y="691" font-size="12" fill="#333">flujo síncrono</text>
-  <line x1="300" y1="711" x2="340" y2="711" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/><text x="348" y="715" font-size="12" fill="#333">comando / evento</text>
-  <line x1="300" y1="735" x2="340" y2="735" stroke="#1b5e20" stroke-width="2.5" marker-end="url(#arr)"/><text x="348" y="739" font-size="12" fill="#333">IPC (multiprocessing)</text>
+  <rect x="40" y="680" width="18" height="14" fill="#a5d8ff" stroke="#1864ab"/><text x="66" y="692" font-size="12" fill="#333">I/O asíncrono (asyncio) + hilo publisher</text>
+  <rect x="40" y="704" width="18" height="14" fill="#d0bfff" stroke="#6741d9"/><text x="66" y="716" font-size="12" fill="#333">Cola de tareas distribuidas (Celery, worker escalable)</text>
+  <rect x="40" y="728" width="18" height="14" fill="#b2f2bb" stroke="#2b8a3e"/><text x="66" y="740" font-size="12" fill="#333">Proceso con estado (gestor)</text>
+  <rect x="40" y="752" width="18" height="14" fill="#ffc9c9" stroke="#c92a2a"/><text x="66" y="764" font-size="12" fill="#333">Broker / pub-sub / stats (Redis)</text>
+  <rect x="40" y="776" width="18" height="14" fill="#ffe066" stroke="#b08800"/><text x="66" y="788" font-size="12" fill="#333">Persistencia (Postgres)</text>
+  <line x1="430" y1="687" x2="470" y2="687" stroke="#333" stroke-width="2" marker-end="url(#arr)"/><text x="478" y="691" font-size="12" fill="#333">flujo/tarea síncrona</text>
+  <line x1="430" y1="711" x2="470" y2="711" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/><text x="478" y="715" font-size="12" fill="#333">pub/sub / respuesta</text>
+  <line x1="430" y1="735" x2="470" y2="735" stroke="#1b5e20" stroke-width="2.5" marker-end="url(#arr)"/><text x="478" y="739" font-size="12" fill="#333">IPC (multiprocessing.Queue)</text>
 
   <!-- Notas de implementación -->
-  <rect x="950" y="560" width="605" height="250" rx="10" fill="#f8f9fa" stroke="#adb5bd" stroke-width="1.5"/>
-  <text x="970" y="588" font-size="14" font-weight="bold" fill="#1b1b1b">Notas de implementación</text>
-  <text x="970" y="616" font-size="12" fill="#333">• Receptor → queue.Queue (thread-safe) → hilo publicador → .delay() (NO bloquea el loop)</text>
-  <text x="970" y="640" font-size="12" fill="#333">• Eventos connect/disconnect/heartbeat(estado)/dropped:</text>
-  <text x="986" y="660" font-size="12" fill="#555">persist_event / update_agent_state → cola persistence (escritor único)</text>
-  <text x="970" y="686" font-size="12" fill="#333">• Contadores /stats: hash Redis telemetry:stats (server+gestor escriben, API lee)</text>
-  <text x="970" y="712" font-size="12" fill="#333">• Override de control: API → Redis Pub/Sub (control_override) → Gestor</text>
-  <text x="970" y="738" font-size="12" fill="#333">• Escritor único: worker persistence (concurrency=1) → SQLite WAL</text>
-  <text x="970" y="764" font-size="12" fill="#333">• NDJSON: session_id + seq por sesión · dedupe UNIQUE(agent_id, session_id, seq)</text>
-  <text x="970" y="790" font-size="12" fill="#333">• API abre SQLite rw con PRAGMA query_only (WAL) · Gestor creado con spawn</text>
+  <rect x="700" y="620" width="860" height="205" rx="10" fill="#f8f9fa" stroke="#adb5bd" stroke-width="1.5"/>
+  <text x="720" y="648" font-size="14" font-weight="bold" fill="#1b1b1b">Notas de implementación</text>
+  <text x="720" y="676" font-size="12" fill="#333">• Receptor → queue.Queue (thread-safe) → hilo publisher → .delay() (NO bloquea el loop; events_q prioritaria, metrics_q droppable)</text>
+  <text x="720" y="700" font-size="12" fill="#333">• Worker Celery único (cola tasks, escalable): process_metric / persist_event / update_agent_state / purge → Postgres</text>
+  <text x="720" y="724" font-size="12" fill="#333">• Idempotencia: UNIQUE(agent_id,session_id,seq) + INSERT ... ON CONFLICT DO NOTHING</text>
+  <text x="720" y="748" font-size="12" fill="#333">• Contadores /stats: hash Redis telemetry:stats (server+gestor escriben, API lee) · override: canal Redis control_override</text>
+  <text x="720" y="772" font-size="12" fill="#333">• Gestor (spawn) en mismo host que receptor (IPC mp.Queue) · historial control/ack/timeout/deferred/threshold vía persist_event</text>
+  <text x="720" y="796" font-size="12" fill="#333">• Sin worker-persistence ni beat: purga manual/cron con `telemetry purge --days N`</text>
 </svg>

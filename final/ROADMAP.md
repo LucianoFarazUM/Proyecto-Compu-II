@@ -5,6 +5,10 @@ Cada fase termina con **código que corre + tests + un commit** en la rama `deve
 El orden respeta dependencias: primero los cimientos (config, protocolo, DB), después los
 procesos y al final la integración/despliegue.
 
+> **Estado de implementación:** Fases 1–3 completadas (CLI/configuración, protocolo
+> NDJSON y persistencia Postgres). **Alcance actual: detenerse en Fase 3**; las fases
+> 4–10 quedan pendientes.
+
 ## Convenciones
 
 - **Un commit por fase** (mensajes `feat:`, `test:`, `chore:`, `docs:`).
@@ -12,20 +16,21 @@ procesos y al final la integración/despliegue.
 - Nada de secretos en el repo: token solo en `.env` (ya ignorado).
 - Toda decisión de [`doc/decisiones.md`](doc/decisiones.md) tiene su módulo dueño (ver tabla).
 - Definición de "terminado" por fase: `pytest -q` verde + `telemetry <cmd> --help` + sin
-  `asyncio.Queue` en el camino de publicación + sin escritura SQLite fuera de persistencia.
+  `asyncio.Queue` en el camino de publicación + sin escritura a Postgres desde el event loop
+  del receptor (las escrituras van por tareas Celery).
 
 ## Mapa decisión → módulo
 
 | Decisión | Módulo(s) |
 |---|---|
 | D1 Celery+Redis / IPC | `celery_app.py`, `server/notifier.py` |
-| D2 escritor único | `workers/persistence.py`, `celery_app.py` (routes) |
+| D2 Postgres (concurrencia nativa) | `persistence/db.py`, `persistence/repository.py`, `workers/tasks.py` |
 | D3 gestor + IPC | `control/manager.py`, `server/notifier.py` |
 | D4 NDJSON + heartbeat | `protocol.py`, `agent/client.py`, `server/session.py` |
 | D5 histéresis CPU | `control/state.py`, `control/manager.py` |
 | D6 backpressure | `server/session.py`, `server/publisher.py`, `server/stats.py` |
 | D7 CLI/config | `cli.py`, `config.py` |
-| D8 modelo de datos | `db.py`, `schema.sql`, `repository.py` |
+| D8 modelo de datos | `persistence/schema.sql`, `persistence/repository.py` |
 | D9 docker-compose | `docker/` |
 | D10 pruebas | `tests/`, `scripts/demo_*.sh` |
 | D11 estructura `final/` | `pyproject.toml`, árbol `src/` |
@@ -43,10 +48,10 @@ Pasos:
    `requires-python >= 3.11`, deps de `requirements.txt`). El paquete se instala desde
    `final/`: `pip install -e final/` (o `cd final && pip install -e .`).
 2. Declarar el console script: `telemetry = "telemetry.cli:main"`.
-3. Crear `final/src/telemetry/__init__.py`, `__main__.py` y `src/telemetry/{agent,server,control,workers,persistence,api}/__init__.py`.
+3. Crear `final/src/telemetry/__init__.py`, `__main__.py` y subpaquetes.
 4. `python -m telemetry` debe despachar a `main()`.
-5. Alinear el **contexto de build**: el `Dockerfile` usa `final/` como contexto (o copia
-   `pyproject.toml` + `src/`) y respeta `package-dir`; no asumir el root del repo.
+5. Alinear el **contexto de build**: el `Dockerfile` usa `final/` como contexto y respeta
+   `package-dir`; no asumir el root del repo.
 
 Aceptación:
 - `pip install -e final/` sin errores.
@@ -65,8 +70,9 @@ Commit sugerido: `chore: package skeleton and telemetry entrypoint`.
 Pasos:
 1. `config.py`: dataclass `Settings` con defaults; carga TOML con `tomllib`; lee
    `TELEMETRY_*`; aplica overrides de argparse.
-2. `cli.py`: subparsers `agent|server|manager|worker|beat|api|purge`; cada uno arma su
-   `Settings` y llama a su `run()`; `--config`, `--token`, `--bind`, `--interval`, etc.
+2. `cli.py`: subparsers `agent|server|manager|worker|api|purge`; cada uno arma su
+   `Settings` y llama a su `run()`; `--config`, `--auth-token`, `--bind`, `--interval`, etc.
+   (sin subcomando `beat`: la purga es manual con `purge`).
 3. `logging.py`: logging configurable (nivel por env), sin imprimir el token.
 4. Util de apagado ordenado (`SIGTERM`/`SIGINT`) reutilizable.
 5. Tests: defaults, TOML, env, precedencia CLI (usar `monkeypatch`).
@@ -101,50 +107,49 @@ Commit sugerido: `feat: NDJSON protocol with framing and validation`.
 
 ---
 
-## Fase 3 — Persistencia (SQLite)
+## Fase 3 — Persistencia (Postgres)
 
-**Objetivo:** esquema y repositorio listos para el escritor único (D2, D8).
+**Objetivo:** esquema y repositorio listos para writers concurrentes (D2, D8).
 
 Pasos:
-1. `schema.sql`: tablas `metrics`, `events`, `agents` + índices de `doc/decisiones.md`.
-2. `db.py`: `connect(read_only: bool)` con PRAGMAs (`journal_mode=WAL`,
-   `synchronous=NORMAL`, `busy_timeout`, `auto_vacuum=INCREMENTAL`); la API usa
-   `PRAGMA query_only=1` sobre el mismo volumen **rw**.
-3. `repository.py`: `insert_metric` (`INSERT OR IGNORE`), `insert_event`,
-   `upsert_agent_state`, `purge_older_than(days)` y consultas para la API.
+1. `persistence/schema.sql`: tablas `metrics`, `events`, `agents` + índices de `doc/decisiones.md`.
+2. `persistence/db.py`: `connect()` con `psycopg` (sincronización desde tareas Celery) y
+   URL desde `Settings.db_url`.
+3. `persistence/repository.py`: `insert_metric` (`INSERT ... ON CONFLICT DO NOTHING`),
+   `insert_event`, `upsert_agent_state`, `purge_older_than(days)` y consultas para la API.
 4. Inicialización del esquema idempotente (`CREATE TABLE IF NOT EXISTS`).
-5. Tests con DB temporal: dedupe por `(agent_id, session_id, seq)`, upsert de agente,
-   purga por fecha, lectura con `query_only` no permite escritura.
+5. Tests con DB temporal/contenerizada: dedupe por `(agent_id, session_id, seq)`, upsert
+   de agente y purga por fecha.
 
 Aceptación:
 - Insertar la misma métrica dos veces deja 1 fila.
 - `purge_older_than` borra solo lo anterior al corte.
 
-Commit sugerido: `feat: sqlite schema, pragmas and repository`.
+Commit sugerido: `feat: postgres schema and repository`.
 
 ---
 
-## Fase 4 — Celery, tareas y beat
+## Fase 4 — Celery, tareas y worker único escalable
 
-**Objetivo:** cola de tareas distribuida con routing y escritor único (D1, D2).
+**Objetivo:** cola de tareas distribuida con worker único escalable (D1, D2).
 
 Pasos:
-1. `celery_app.py`: broker/backend desde `Settings`, `task_routes`
-   (`process_metric → processing`; `persist_metric|persist_event|update_agent_state|purge
-   → persistence`), serializador JSON, `acks_late` acorde a idempotencia.
-2. `workers/processing.py`: `process_metric` valida/normaliza, calcula derivados/flags,
-   publica resumen en Redis Pub/Sub `processed_metrics` y encadena `persist_metric`.
-3. `workers/persistence.py`: `persist_metric`, `persist_event`, `update_agent_state`,
-   `purge` usando `repository.py` (único que toca SQLite).
-4. `beat`: schedule de purga (p. ej. cada hora), sin acceso a SQLite.
-5. Tests: routing resuelto, funciones puras de procesamiento, persistencia idempotente en
-   `task_always_eager` con DB temporal.
+1. `celery_app.py`: broker/backend desde `Settings`, serializador JSON, `acks_late` acorde
+   a idempotencia. **Sin `task_routes` ni cola `persistence`**: todo va a `tasks` (o `default`).
+2. `workers/tasks.py`: `process_metric` valida/normaliza, calcula derivados/flags, persiste
+   en Postgres con el repositorio y publica resumen en `processed_metrics`.
+   También implementa `persist_event`, `update_agent_state` y `purge`.
+3. `purge`: comando manual (`telemetry purge --days N`) que encola/ejecuta la tarea; **no**
+   se usa Celery Beat.
+4. Tests: funciones puras de procesamiento, persistencia idempotente en `task_always_eager`
+   con DB temporal y purge.
 
 Aceptación:
-- `process_metric` no escribe SQLite; `persist_metric` sí.
-- Reentrega de la misma tarea no duplica métricas.
+- `process_metric` persiste en Postgres y publica `processed_metrics`.
+- Reentrega de la misma tarea no duplica métricas (`ON CONFLICT DO NOTHING`).
+- No existen `worker-persistence`, cola `persistence` ni `beat`.
 
-Commit sugerido: `feat: celery app, processing/persistence tasks and beat`.
+Commit sugerido: `feat: celery tasks with postgres persistence`.
 
 ---
 
@@ -161,7 +166,7 @@ Pasos:
 4. Política fija de `session_id`/`seq`: `session_id` se genera **una sola vez al iniciar el
    proceso** y `seq` **nunca se reinicia en una reconexión TCP**; solo se reinicia si se
    reinicia el proceso (que genera un `session_id` nuevo). Trampa a evitar: reutilizar el
-   mismo `session_id` y volver `seq` a 0 al reconectar haría que `INSERT OR IGNORE`
+   mismo `session_id` y volver `seq` a 0 al reconectar haría que `ON CONFLICT DO NOTHING`
    descarte en silencio todas las métricas nuevas.
 5. Reconexión con **backoff + jitter**; al reconectar, `hello` con el **mismo** `session_id`
    y `seq` continuando.
@@ -189,8 +194,8 @@ Pasos:
    hacia el publicador (métricas en `metrics_q`; eventos/estado en `events_q` prioritaria).
 3. `server/publisher.py`: hilo único que consume **dos colas** (`events_q` prioritaria y no
    descartable; `metrics_q` acotada/droppable) y ejecuta **todos** los `.delay()` del
-   receptor fuera del event loop: `process_metric`→`processing` y
-   `persist_event`/`update_agent_state`→`persistence`; contabiliza `dropped`/`rate_limited`.
+   receptor fuera del event loop: `process_metric`, `persist_event` y `update_agent_state` van a la única cola `tasks`;
+   contabiliza `dropped`/`rate_limited`.
 4. `server/notifier.py`: drena `mp.Queue` de comandos con `get(timeout=...)` y entrega con
    `loop.call_soon_threadsafe`; envía `control` por el socket y publica `ack`/timeout en la
    `mp.Queue` de estado.
@@ -221,8 +226,8 @@ Pasos:
    `control_override`; mantiene estado por agente; emite `control` con `command_id` por
    `mp.Queue`; consume resultados por la otra `mp.Queue`; publica `intensive_agents` en
    `telemetry:stats`.
-3. **Historial de control:** el gestor encola `persist_event.delay(...)` (routing a
-   `persistence`) para `control`, `ack`, `timeout`, `deferred` y `threshold`. Corre en su
+3. **Historial de control:** el gestor encola `persist_event.delay(...)` (cola `tasks`) para `control`, `ack`, `timeout`, `deferred` y
+   `threshold`. Corre en su
    propio proceso (sin event loop), así que no bloquea al receptor y el dashboard muestra
    el historial completo de control.
 4. Override manual: respeta `min_dwell`/cupo o aplica forzado según política acordada.
@@ -245,8 +250,8 @@ Pasos:
 1. `api/main.py`: `GET /health`, `/stats` (hash Redis), `/agents`, `/agents/{id}`,
    `/agents/{id}/metrics?from&to&limit`, `/events?...`; `POST /agents/{id}/control`
    (publica en `control_override`).
-2. `api/deps.py`: dependencia de **Bearer token**; conexión SQLite `query_only`; ejecutar
-   consultas bloqueantes en threadpool.
+2. `api/deps.py`: dependencia de **Bearer token**; conexión Postgres de solo lectura para consultas; ejecutar consultas bloqueantes
+   en threadpool.
 3. Esquemas de respuesta (pydantic) y paginación/límites.
 4. `dashboard/index.html` (+ `app.js`/`style.css`): barra superior con **campo de token**
    (se guarda en `sessionStorage`, nunca hardcodeado); `app.js` envía
@@ -269,9 +274,8 @@ Commit sugerido: `feat: FastAPI endpoints, auth and polling dashboard`.
 
 Pasos:
 1. `docker/Dockerfile` (python 3.11-slim, instala el paquete, usuario no root).
-2. `docker/docker-compose.yml`: `redis` (healthcheck), `server`, `worker-processing`,
-   `worker-persistence` (**sin escalar**, `concurrency=1`), `beat`, `api`, `agent` (perfil
-   `demo`); volumen SQLite compartido **rw** entre writer y API.
+2. `docker/docker-compose.yml`: `postgres`, `redis` (healthcheck), `server`, `worker`
+   (escalable), `api`, `agent` (perfil `demo`); volumen `pgdata` para Postgres.
 3. Variables por `.env`; `depends_on` con healthchecks; no exponer token en logs.
 4. `scripts/demo_basic.sh` (flujo feliz) y `scripts/demo_recovery.sh` (matar/levantar
    worker y Redis, ver reconexión/reentrega).
@@ -290,7 +294,7 @@ Commit sugerido: `chore: docker compose stack and demo scripts`.
 **Objetivo:** end-to-end y documentación final.
 
 Pasos:
-1. Tests de integración: pipeline real (agente → server → celery eager/real → SQLite → API)
+1. Tests de integración: pipeline real (agente → server → celery eager/real → Postgres → API)
    y caso de recuperación básico.
 2. Lint/formato (`ruff`, `ruff format`) y `pytest -q` en verde.
 3. Actualizar `README.md`/`INSTALL.md` con comandos reales; marcar `TODO.md` lo hecho.
@@ -323,11 +327,11 @@ F0 → F1 → F2 → F3 → F4 ─┐
 |---|---|
 | Bloquear el event loop con Celery | `queue.Queue` + hilo publicador desde F2/F6 |
 | `.delay()` de eventos dentro de `session.py` | todo `.delay()` ocurre en el publicador (F6) |
-| Duplicados por reentrega | `UNIQUE` + `INSERT OR IGNORE` (F3/F4) |
+| Duplicados por reentrega | `UNIQUE` + `ON CONFLICT DO NOTHING` (F3/F4) |
 | Reinicio de agente colisiona `seq` | `session_id` por proceso + `seq` no resetea en reconexión (F2/F5) |
 | `fork` con loop/hilos | `multiprocessing.get_context("spawn")` (F6/F7) |
-| API rompe WAL | volumen rw + `PRAGMA query_only=1` (F3/F8) |
-| Escritura concurrente SQLite | worker `persistence` único `concurrency=1` (F4/F9) |
+| API lee/ve datos | consultas separadas contra Postgres (F3/F8) |
+| Escritura concurrente | Postgres + worker Celery escalable (F3/F4/F9) |
 | Oscilación de intervalo | histéresis + `min_dwell` + cupo (F7) |
 | Pérdida de heartbeats por backpressure | heartbeat inline / prioridad (F6) |
 | Dashboard con token hardcodeado | campo en UI + `sessionStorage` (F8) |
@@ -337,8 +341,8 @@ F0 → F1 → F2 → F3 → F4 ─┐
 
 - [ ] `pip install -e .` y `telemetry --help`
 - [ ] Protocolo NDJSON con framing y auth
-- [ ] SQLite WAL + dedupe + purga
-- [ ] Celery routing `processing`/`persistence`
+- [ ] Postgres + dedupe + purga
+- [ ] Celery cola `tasks` (sin routing de persistencia)
 - [ ] Agente con reconexión y `ack`
 - [ ] Receptor sin bloqueo + backpressure
 - [ ] Gestor con histéresis y cupo

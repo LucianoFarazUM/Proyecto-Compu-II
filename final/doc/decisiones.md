@@ -3,10 +3,10 @@
 Cada decisión incluye la elección y su justificación. Son las decisiones acordadas para
 la implementación del proyecto.
 
-## D1. Celery+Redis reemplaza el pool de `multiprocessing` para el procesamiento
+## D1. Celery+Redis como cola de tareas distribuidas
 **Decisión:** Celery + Redis es la **cola de tareas distribuidas** que procesa las
-métricas (validación, normalización, agregaciones). El `multiprocessing` se reserva para
-el **plano de control** vía `multiprocessing.Queue`.
+métricas (validación, normalización, agregaciones y persistencia). El `multiprocessing`
+se reserva para el **plano de control** vía `multiprocessing.Queue`.
 
 **Por qué:** cumple la consigna de *cola de tareas distribuidas* (escalable a otros
 hosts) y, a la vez, conserva un uso **genuino de IPC** donde tiene sentido: los comandos
@@ -14,24 +14,26 @@ del gestor adaptativo hacia el proceso que es dueño del socket. Un solo mecanis
 concepto → fácil de justificar en el oral.
 
 **Consecuencias:** los workers Celery son *stateless*; el estado vive en el gestor
-adaptativo.
+adaptativo. Los workers son escalables horizontalmente.
 
-## D2. Persistencia con cola Celery dedicada (`concurrency=1`)
-**Decisión:** `process_metric` encadena `persist_metric`, ruteada a la cola `persistence`
-consumida por **un único** worker (`concurrency=1`) en el host de SQLite.
+## D2. Persistencia en Postgres (sin escritor único dedicado)
+**Decisión:** usar **Postgres** como base de datos. Las tareas Celery (`process_metric`,
+`persist_event`, `update_agent_state`, `purge`) escriben en Postgres desde workers
+normales (cola `tasks`), escalables.
 
-**Por qué:** garantiza **un solo escritor** sin contención, reutilizando una feature de
-Celery (routing). La purga la dispara `beat`. El routing queda explícito:
-`process_metric → processing`; `persist_metric`, `persist_event` y `update_agent_state →
-persistence`.
+**Por qué:** Postgres maneja concurrencia (MVCC/locks) correctamente. Esto elimina la
+complejidad artificial que exigía SQLite (un solo escritor, cola `persistence`,
+`concurrency=1`, PRAGMAs WAL y volumen compartido). La idempotencia se garantiza con
+restricción única y `ON CONFLICT DO NOTHING`.
 
-**Consecuencias / cuidados:** idempotencia con `UNIQUE(agent_id, session_id, seq)` +
-`INSERT OR IGNORE`; SQLite en **WAL** para lectores concurrentes; ese worker **no se
-escala** y debe vivir donde está el archivo SQLite. La cola `persistence` también recibe
-**`persist_event`** y **`update_agent_state`** (connect/disconnect/dropped y estado de
-agente; el heartbeat se persiste **throttled**), con routing directo a esa cola (sin pasar
-por `processing`). El receptor **no** llama `.delay()`: entrega estas tareas al **hilo
-publicador** (cola de eventos prioritaria), que las publica fuera del event loop.
+**Consecuencias / cuidados:**
+- Idempotencia con `UNIQUE(agent_id, session_id, seq)` + `INSERT ... ON CONFLICT DO NOTHING`.
+- `persist_event` y `update_agent_state` siguen existiendo como tareas Celery (las publica
+  el hilo publisher del receptor, para no tocar DB desde el event loop) y van a la misma
+  cola `tasks`.
+- El receptor **no** llama `.delay()` ni toca la DB: entrega al **hilo publicador**.
+- La purga se ejecuta como comando manual (`telemetry purge --days N`) o cron; **no** se
+  usa Celery Beat.
 
 ## D3. Gestor Adaptativo como proceso local + IPC
 **Decisión:** proceso `multiprocessing` separado en el host del servidor, creado con
@@ -46,10 +48,10 @@ del event loop y usa IPC OS-level porque el socket lo posee el receptor.
 **Cuidado clave:** el receptor drena la cola con un **hilo notifier** +
 `loop.call_soon_threadsafe`, nunca `queue.get()` en el loop.
 
-**Historial de control:** el gestor encola `persist_event.delay(...)` (routing a
-`persistence`) para `control`, `ack`, `timeout`, `deferred` y `threshold`, para que el
-dashboard muestre el historial completo. Corre en su propio proceso (sin event loop), así
-que no bloquea al receptor.
+**Historial de control:** el gestor encola `persist_event.delay(...)` (routing a la cola
+`tasks`) para `control`, `ack`, `timeout`, `deferred` y `threshold`, para que el dashboard
+muestre el historial completo. Corre en su propio proceso (sin event loop), así que no
+bloquea al receptor.
 
 ## D4. Protocolo NDJSON + heartbeat
 **Decisión:** un objeto JSON por línea (`\n`), UTF-8, con **límite de línea** y
@@ -104,7 +106,7 @@ expuestos en `/stats` y logueados.
 
 ## D7. CLI con subcomandos + archivo + env
 **Decisión:** entrypoint único con subcomandos (`agent`, `server`, `manager`, `worker`,
-`beat`, `api`, `purge`). Precedencia `CLI > env > archivo > defaults`. Archivo **TOML**
+`api`, `purge`). Precedencia `CLI > env > archivo > defaults`. Archivo **TOML**
 (lectura con `tomllib`, sin dependencias extra) y env con prefijo `TELEMETRY_`.
 
 **Por qué:** cumple "parseo de argumentos por CLI", es cómodo para Docker (env) y evita
@@ -113,28 +115,30 @@ duplicar configuración. Un objeto `Settings` inyectado a cada componente.
 **Empaquetado:** `pyproject.toml` (setuptools) define el console script `telemetry`; se
 instala con `pip install -e .` (requisito para usar `telemetry <subcomando>`).
 
-## D8. Modelo de datos: tablas amplias
+## D8. Modelo de datos: tablas amplias (Postgres)
 **Decisión:** tablas `metrics`, `events`, `agents`.
 
 ```sql
 CREATE TABLE metrics (
-  id INTEGER PRIMARY KEY,
+  id BIGSERIAL PRIMARY KEY,
   agent_id TEXT NOT NULL,
   session_id TEXT NOT NULL,
   seq INTEGER NOT NULL,
-  agent_ts INTEGER NOT NULL,        -- epoch ms UTC
-  server_recv_ts INTEGER NOT NULL,
-  cpu REAL, ram REAL, disk REAL,
-  UNIQUE(agent_id, session_id, seq)
+  agent_ts TIMESTAMPTZ NOT NULL,
+  server_recv_ts TIMESTAMPTZ NOT NULL,
+  cpu DOUBLE PRECISION,
+  ram DOUBLE PRECISION,
+  disk DOUBLE PRECISION,
+  UNIQUE (agent_id, session_id, seq)
 );
 CREATE INDEX idx_metrics_agent_ts ON metrics(agent_id, server_recv_ts);
 
 CREATE TABLE events (
-  id INTEGER PRIMARY KEY,
-  ts INTEGER NOT NULL,
+  id BIGSERIAL PRIMARY KEY,
+  ts TIMESTAMPTZ NOT NULL,
   agent_id TEXT,
   type TEXT NOT NULL,               -- connect/disconnect/threshold/control/ack/timeout/dropped...
-  detail TEXT                       -- JSON libre
+  detail JSONB
 );
 CREATE INDEX idx_events_ts ON events(ts);
 
@@ -142,28 +146,30 @@ CREATE TABLE agents (
   agent_id TEXT PRIMARY KEY,
   hostname TEXT,
   state TEXT,                       -- alive/dead
-  last_seen_ts INTEGER,
+  last_seen_ts TIMESTAMPTZ,
   current_interval INTEGER,
   last_seq INTEGER,
-  updated_ts INTEGER
+  updated_ts TIMESTAMPTZ
 );
 ```
 
 **Por qué:** las métricas son fijas (CPU/RAM/disk); columnas amplias simplifican consultas
 y dashboard. `UNIQUE(agent_id, session_id, seq)` da dedupe/orden idempotente y evita
-colisiones cuando un agente reinicia con `seq` en 0. `WAL`, `synchronous=NORMAL`,
-`auto_vacuum=INCREMENTAL`, retención por tiempo. La API comparte el volumen en **rw** pero
-abre con `PRAGMA query_only=1` (en WAL los lectores necesitan acceso a `-wal`/`-shm`).
+colisiones cuando un agente reinicia con `seq` en 0. Postgres maneja concurrencia y
+lecturas/escrituras simultáneas sin el candado de escritor único.
+
+**Idempotencia:** `INSERT ... ON CONFLICT (agent_id, session_id, seq) DO NOTHING`.
 
 ## D9. Despliegue con docker-compose (stack completo)
-**Decisión:** `redis`, `server`, `worker-processing`, `worker-persistence`
-(`concurrency=1`), `beat`, `api`, y un `agent` de perfil demo. Volumen para SQLite.
+**Decisión:** `postgres`, `redis`, `server`, `worker` (escalable), `api`, y un `agent` de
+perfil demo. Volumen `pgdata` para Postgres.
 
 **Por qué:** reproducibilidad y suma el aspecto opcional de Docker. Los agentes reales
 corren nativos en los hosts monitoreados (o el contenedor demo para pruebas).
 
-**Restricciones:** gestor adaptativo en el **mismo contenedor** que el receptor;
-`worker-persistence` no escala; SQLite en volumen local (multi-host → Postgres, en TODO).
+**Restricciones:** gestor adaptativo en el **mismo contenedor** que el receptor (comparten
+`mp.Queue`). El worker Celery **sí** escala. No hay `beat` ni worker de persistencia
+dedicado: la purga se hace con `telemetry purge`.
 
 ## D10. Pruebas: unit + demo manual guionizado
 **Decisión:** `pytest` sobre funciones puras (protocolo, config, histéresis,

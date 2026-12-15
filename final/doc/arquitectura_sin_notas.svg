@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="620" viewBox="0 0 1600 620" font-family="DejaVu Sans, Arial, sans-serif">
+  <defs>
+    <marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#333"/>
+    </marker>
+    <marker id="arrd" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6 Z" fill="#666"/>
+    </marker>
+  </defs>
+
+  <text x="40" y="45" font-size="26" font-weight="bold" fill="#1b1b1b">Pipeline de Telemetría y Monitoreo Distribuido — Arquitectura</text>
+
+  <!-- Agent -->
+  <rect x="40" y="120" width="190" height="150" rx="12" fill="#ffd8a8" stroke="#e8590c" stroke-width="2"/>
+  <text x="135" y="148" font-size="15" font-weight="bold" text-anchor="middle" fill="#7a2e00">Host monitoreado (×N)</text>
+  <rect x="65" y="190" width="140" height="55" rx="8" fill="#ffffff" stroke="#e8590c" stroke-width="1.5"/>
+  <text x="135" y="212" font-size="14" font-weight="bold" text-anchor="middle" fill="#7a2e00">Agente</text>
+  <text x="135" y="231" font-size="12" text-anchor="middle" fill="#7a2e00">psutil + TCP</text>
+
+  <!-- Receptor -->
+  <rect x="340" y="90" width="220" height="190" rx="12" fill="#a5d8ff" stroke="#1864ab" stroke-width="2"/>
+  <text x="450" y="118" font-size="15" font-weight="bold" text-anchor="middle" fill="#0b3d6b">Receptor asyncio</text>
+  <text x="450" y="140" font-size="12" text-anchor="middle" fill="#0b3d6b">sockets + sesiones + framing</text>
+  <rect x="365" y="155" width="170" height="48" rx="8" fill="#ffffff" stroke="#1864ab" stroke-width="1.5"/>
+  <text x="450" y="175" font-size="12" font-weight="bold" text-anchor="middle" fill="#0b3d6b">Publisher (hilo)</text>
+  <text x="450" y="192" font-size="10.5" text-anchor="middle" fill="#0b3d6b">events_q / metrics_q → .delay()</text>
+  <rect x="365" y="216" width="170" height="45" rx="8" fill="#ffffff" stroke="#1864ab" stroke-width="1.5"/>
+  <text x="450" y="236" font-size="12" font-weight="bold" text-anchor="middle" fill="#0b3d6b">Bridge IPC</text>
+  <text x="450" y="252" font-size="10.5" text-anchor="middle" fill="#0b3d6b">hilo notifier</text>
+
+  <!-- Gestor -->
+  <rect x="340" y="360" width="220" height="150" rx="12" fill="#b2f2bb" stroke="#2b8a3e" stroke-width="2"/>
+  <text x="450" y="390" font-size="15" font-weight="bold" text-anchor="middle" fill="#1b5e20">Gestor Adaptativo</text>
+  <text x="450" y="412" font-size="12" text-anchor="middle" fill="#1b5e20">proceso spawn · con estado</text>
+  <text x="450" y="431" font-size="12" text-anchor="middle" fill="#1b5e20">histéresis · min_dwell</text>
+  <text x="450" y="450" font-size="12" text-anchor="middle" fill="#1b5e20">cupo intensivo</text>
+  <text x="450" y="469" font-size="11" text-anchor="middle" fill="#1b5e20">persist_event(control/ack/...)</text>
+
+  <!-- Redis -->
+  <rect x="660" y="90" width="210" height="125" rx="12" fill="#ffc9c9" stroke="#c92a2a" stroke-width="2"/>
+  <text x="765" y="120" font-size="15" font-weight="bold" text-anchor="middle" fill="#7a0b0b">Redis</text>
+  <text x="765" y="142" font-size="12" text-anchor="middle" fill="#7a0b0b">broker / backend Celery</text>
+  <text x="765" y="161" font-size="12" text-anchor="middle" fill="#7a0b0b">pub/sub (processed, control)</text>
+  <text x="765" y="180" font-size="12" text-anchor="middle" fill="#7a0b0b">hash telemetry:stats</text>
+
+  <!-- worker -->
+  <rect x="660" y="280" width="210" height="110" rx="12" fill="#d0bfff" stroke="#6741d9" stroke-width="2"/>
+  <text x="765" y="312" font-size="14" font-weight="bold" text-anchor="middle" fill="#3b1f7a">worker Celery</text>
+  <text x="765" y="334" font-size="12" text-anchor="middle" fill="#3b1f7a">cola tasks · concurrency=N</text>
+  <text x="765" y="354" font-size="11" text-anchor="middle" fill="#3b1f7a">process/persist/upsert/purge</text>
+  <text x="765" y="372" font-size="11" text-anchor="middle" fill="#3b1f7a">stateless · escalable</text>
+
+  <!-- Postgres -->
+  <rect x="960" y="300" width="170" height="110" rx="12" fill="#ffe066" stroke="#b08800" stroke-width="2"/>
+  <text x="1045" y="330" font-size="15" font-weight="bold" text-anchor="middle" fill="#5c4500">Postgres</text>
+  <text x="1045" y="352" font-size="12" text-anchor="middle" fill="#5c4500">metrics · events · agents</text>
+  <text x="1045" y="372" font-size="11" text-anchor="middle" fill="#5c4500">UNIQUE + ON CONFLICT</text>
+  <text x="1045" y="390" font-size="11" text-anchor="middle" fill="#5c4500">writers concurrentes</text>
+
+  <!-- FastAPI -->
+  <rect x="1190" y="310" width="150" height="90" rx="12" fill="#99e9f2" stroke="#0b7285" stroke-width="2"/>
+  <text x="1265" y="340" font-size="15" font-weight="bold" text-anchor="middle" fill="#04414d">FastAPI</text>
+  <text x="1265" y="362" font-size="12" text-anchor="middle" fill="#04414d">REST + Bearer</text>
+  <text x="1265" y="380" font-size="11" text-anchor="middle" fill="#04414d">lee Postgres/Redis</text>
+
+  <!-- Dashboard -->
+  <rect x="1390" y="310" width="170" height="90" rx="12" fill="#99e9f2" stroke="#0b7285" stroke-width="2"/>
+  <text x="1475" y="340" font-size="15" font-weight="bold" text-anchor="middle" fill="#04414d">Dashboard</text>
+  <text x="1475" y="362" font-size="12" text-anchor="middle" fill="#04414d">web · polling</text>
+  <text x="1475" y="380" font-size="11" text-anchor="middle" fill="#04414d">token en sessionStorage</text>
+
+  <!-- Arrows -->
+  <line x1="230" y1="180" x2="338" y2="170" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="248" y="160" font-size="11" fill="#333">TCP / NDJSON</text>
+  <line x1="338" y1="220" x2="232" y2="230" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/>
+  <text x="248" y="250" font-size="11" fill="#666">control / ack</text>
+  <line x1="560" y1="175" x2="658" y2="155" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="562" y="150" font-size="11" fill="#333">.delay() (hilo pub)</text>
+  <line x1="735" y1="215" x2="735" y2="278" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="742" y="250" font-size="11" fill="#333">tareas (tasks)</text>
+  <line x1="870" y1="340" x2="958" y2="350" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="875" y="332" font-size="11" fill="#333">SQL / ON CONFLICT</text>
+  <line x1="800" y1="280" x2="800" y2="217" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/>
+  <text x="808" y="252" font-size="11" fill="#666">pub processed_metrics</text>
+  <path d="M660,150 L620,150 L620,420 L562,420" fill="none" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/>
+  <text x="568" y="290" font-size="11" fill="#666">pub/sub processed</text>
+  <text x="568" y="304" font-size="11" fill="#666">+ control_override</text>
+  <path d="M560,480 L900,480 L900,200 L872,200" fill="none" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <text x="700" y="498" font-size="11" fill="#333">persist_event.delay() (historial control) + stats</text>
+  <path d="M500,90 L500,55 L765,55 L765,88" fill="none" stroke="#333" stroke-width="1.8" marker-end="url(#arr)"/>
+  <text x="540" y="50" font-size="11" fill="#333">stats hash (server)</text>
+  <path d="M1240,310 L1240,130 L872,130" fill="none" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/>
+  <text x="1085" y="122" font-size="11" fill="#666">lee telemetry:stats / pub control_override</text>
+  <line x1="425" y1="360" x2="425" y2="282" stroke="#1b5e20" stroke-width="2.5" marker-end="url(#arr)"/>
+  <line x1="475" y1="282" x2="475" y2="358" stroke="#1864ab" stroke-width="2.5" marker-end="url(#arr)"/>
+  <text x="300" y="328" font-size="12" font-weight="bold" fill="#1b1b1b">IPC</text>
+  <text x="300" y="344" font-size="11" fill="#1b1b1b">mp.Queue</text>
+  <line x1="1130" y1="355" x2="1188" y2="355" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="1340" y1="355" x2="1388" y2="355" stroke="#333" stroke-width="2" marker-end="url(#arr)"/>
+
+  <!-- Legend -->
+  <text x="40" y="545" font-size="13" font-weight="bold" fill="#1b1b1b">Leyenda</text>
+  <rect x="40" y="555" width="16" height="12" fill="#a5d8ff" stroke="#1864ab"/><text x="62" y="565" font-size="11" fill="#333">asyncio + publisher</text>
+  <rect x="190" y="555" width="16" height="12" fill="#d0bfff" stroke="#6741d9"/><text x="212" y="565" font-size="11" fill="#333">Celery (worker escalable)</text>
+  <rect x="390" y="555" width="16" height="12" fill="#b2f2bb" stroke="#2b8a3e"/><text x="412" y="565" font-size="11" fill="#333">gestor (estado)</text>
+  <rect x="520" y="555" width="16" height="12" fill="#ffc9c9" stroke="#c92a2a"/><text x="542" y="565" font-size="11" fill="#333">Redis</text>
+  <rect x="600" y="555" width="16" height="12" fill="#ffe066" stroke="#b08800"/><text x="622" y="565" font-size="11" fill="#333">Postgres</text>
+  <line x1="700" y1="561" x2="730" y2="561" stroke="#1b5e20" stroke-width="2.5" marker-end="url(#arr)"/><text x="736" y="565" font-size="11" fill="#333">IPC mp.Queue</text>
+  <line x1="840" y1="561" x2="870" y2="561" stroke="#666" stroke-width="2" stroke-dasharray="6 4" marker-end="url(#arrd)"/><text x="876" y="565" font-size="11" fill="#333">pub/sub</text>
+</svg>
