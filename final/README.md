@@ -10,9 +10,10 @@ envían por **TCP** a un servidor central. El servidor recibe conexiones concurr
 un equipo supera un umbral de forma sostenida, el servidor le pide al agente que **suba su
 frecuencia de muestreo**, y la restablece cuando se normaliza (con **histéresis**).
 
-> **Estado actual:** Fases 1–3 (paquete, CLI/configuración, protocolo NDJSON y
-> persistencia Postgres). Los subcomandos ya parsean flags, pero siguen siendo *stubs*
-> y salen con código 1 hasta completar las fases 4–10. Ver [`ROADMAP.md`](ROADMAP.md).
+> **Estado actual:** Fases 1–6 implementadas (paquete/CLI/config, protocolo NDJSON,
+> persistencia Postgres, tareas Celery + worker/`purge`, agente y receptor asyncio).
+> Quedan pendientes Fases 7–10 (gestor adaptativo, API/dashboard, Docker, demo E2E).
+> Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Componentes (arquitectura objetivo)
 

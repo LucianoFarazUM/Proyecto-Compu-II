@@ -1,9 +1,9 @@
 # Instalación y despliegue
 
-> **Estado actual:** Fases 1–3. Ya existen el paquete, la CLI/configuración, el
-> protocolo NDJSON y la persistencia Postgres; los subcomandos todavía son *stubs*
-> (salen con código 1). Redis y el despliegue completo se usan en fases posteriores
-> (ver `ROADMAP.md`).
+> **Estado actual:** Fases 1–6 implementadas (paquete/CLI/config, protocolo NDJSON,
+> persistencia Postgres, tareas Celery + worker/`purge`, agente y receptor asyncio).
+> Quedan pendientes Fases 7–10 (gestor adaptativo, API/dashboard, Docker, demo E2E).
+> Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Prerequisitos
 
@@ -11,7 +11,7 @@
 - Para fases futuras: Redis 6+, Postgres 16+ y Docker + Docker Compose. **No hacen
   falta todavía** para instalar, ejecutar `telemetry --help` ni correr los tests.
 
-## Instalación local (disponible en Fase 1)
+## Instalación local
 
 Desde la raíz del repo:
 
@@ -23,15 +23,16 @@ telemetry --version
 telemetry --help
 ```
 
-Los subcomandos ya validan flags y resuelven configuración, pero avisan que la
-lógica llega en una fase posterior:
+Comandos implementados (hasta Fase 6):
 
 ```bash
-telemetry server --bind 0.0.0.0:9000
-telemetry worker --queue tasks --concurrency 4
-telemetry api --host 0.0.0.0 --port 8000
-telemetry agent --server 127.0.0.1:9000 --interval 10 --auth-token "$TELEMETRY_AUTH_TOKEN"
+telemetry worker --queue tasks --concurrency 1 --config final/config.example.toml
+telemetry purge --days 7 --config final/config.example.toml
+telemetry server --bind 127.0.0.1:9000 --config final/config.example.toml
+telemetry agent --server 127.0.0.1:9000 --agent-id host-1 --interval 10
 ```
+
+Los comandos de Fase 7+ (`manager` integración completa, `api` real, dashboard/demo) siguen pendientes.
 
 ## Pruebas
 
@@ -41,7 +42,7 @@ Desde la raíz del repo:
 ./.venv/bin/python3 -m pytest -q final/tests
 ```
 
-Esperado (Fases 1–3): **66 passed**.
+Esperado: **89 passed** (puede crecer al avanzar fases).
 
 ## Configuración
 
@@ -104,7 +105,7 @@ Todavía **no existen** el stack completo ni la demo; se agregan en el roadmap:
 - `docker/docker-compose.yml` (Postgres, Redis, server, worker, API): Fase 9.
 - `dashboard/index.html` y la API real: Fase 8.
 - `scripts/demo_basic.sh` y `scripts/demo_recovery.sh`: Fase 10.
-- `telemetry purge` conectado al repositorio Postgres: Fase 4.
+- `telemetry purge`: implementado en Fase 4 (ejecución manual/síncrona).
 
 ## Notas
 

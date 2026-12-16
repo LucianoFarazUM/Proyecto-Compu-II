@@ -3,9 +3,8 @@
 Guía paso a paso para instalar, verificar y ejecutar el proyecto por fases.
 Cada bloque indica **desde qué carpeta** correrlo y qué se espera ver.
 
-> Nota: hasta la Fase 3 inclusive los subcomandos son stubs (parsean config y
-> salen con código 1). A medida que se implementen fases, se agregan acá los
-> comandos reales.
+> Estado: Fases 1–6 implementadas. Los comandos de Fase 7+ (manager completo/API/dashboard/demo)
+> pueden seguir pendientes según el roadmap.
 
 ## 0. Preparar entorno (una vez)
 
@@ -38,16 +37,22 @@ python -m telemetry --help
 Esperado: `telemetry 0.1.0` y los 6 subcomandos (`agent`, `server`, `manager`,
 `worker`, `api`, `purge`).
 
-## 2. Ejecutar stubs con config (Fase 1)
+## 2. Ejecutar procesos implementados (Fases 4–6)
 
-Los comandos parsean flags, resuelven Settings (CLI > env > TOML > defaults),
-configuran logging y salen con código 1 indicando la fase pendiente.
+Requieren Redis y Postgres para worker/purge; server/agent usan TCP+protocolo.
 
 ```bash
-telemetry agent --server 127.0.0.1:9000 --interval 10 --auth-token MI_TOKEN
-telemetry server --bind 0.0.0.0:9000 --log-level DEBUG
-telemetry worker --queue tasks --concurrency 4
-telemetry api --host 0.0.0.0 --port 8000
+# Terminal A: worker Celery (cola única tasks)
+telemetry worker --queue tasks --concurrency 1 --redis-url redis://localhost:6379/0 --db-url postgresql://telemetry:telemetry@localhost:5432/telemetry
+
+# Terminal B: receptor asyncio
+telemetry server --bind 0.0.0.0:9000 --auth-token MI_TOKEN --redis-url redis://localhost:6379/0
+
+# Terminal C: agente
+telemetry agent --server 127.0.0.1:9000 --agent-id host-1 --interval 10 --auth-token MI_TOKEN
+
+# Purga manual (sin Celery Beat)
+telemetry purge --days 7 --db-url postgresql://telemetry:telemetry@localhost:5432/telemetry
 ```
 
 Para ver la precedencia (CLI pisa env):
@@ -91,7 +96,7 @@ cd final
 PYTHONPATH=src python3 -m pytest -q
 ```
 
-Esperado (Fases 1–3): `66 passed`.
+Esperado: `89 passed` (o más al avanzar fases).
 
 ## 5. Docker (imagen base)
 
@@ -105,15 +110,11 @@ docker run --rm telemetry:dev --help
 docker run --rm telemetry:dev server --bind 0.0.0.0:9000
 ```
 
-## 6. Fases pendientes (se completan más adelante)
+## 6. Fases pendientes
 
-Fases 1–3 completadas: paquete/CLI/configuración, protocolo NDJSON y persistencia
-Postgres.
+Completadas: 1–6.
 
-- **Fase 4**: Redis + Celery worker (cola `tasks`, escalable).
-- **Fase 5**: `telemetry agent` enviando métricas reales.
-- **Fase 6**: `telemetry server` receptor asyncio.
-- **Fase 7**: gestor adaptativo / control.
+- **Fase 7**: gestor adaptativo / control (histéresis, IPC con receptor).
 - **Fase 8**: `telemetry api` + dashboard.
 - **Fase 9**: `docker compose up`.
 - **Fase 10**: demo e2e / calidad.

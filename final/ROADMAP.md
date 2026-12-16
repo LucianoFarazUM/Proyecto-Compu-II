@@ -5,9 +5,9 @@ Cada fase termina con **código que corre + tests + un commit** en la rama `deve
 El orden respeta dependencias: primero los cimientos (config, protocolo, DB), después los
 procesos y al final la integración/despliegue.
 
-> **Estado de implementación:** Fases 1–3 completadas (CLI/configuración, protocolo
-> NDJSON y persistencia Postgres). **Alcance actual: detenerse en Fase 3**; las fases
-> 4–10 quedan pendientes.
+> **Estado de implementación:** Fases 1–6 completadas (CLI/configuración, protocolo
+> NDJSON, persistencia Postgres, Celery/tareas, agente y receptor asyncio).
+> Quedan pendientes Fases 7–10.
 
 ## Convenciones
 
