@@ -10,10 +10,9 @@ envían por **TCP** a un servidor central. El servidor recibe conexiones concurr
 un equipo supera un umbral de forma sostenida, el servidor le pide al agente que **suba su
 frecuencia de muestreo**, y la restablece cuando se normaliza (con **histéresis**).
 
-> **Estado actual:** Fases 1–9 implementadas (paquete/CLI/config, protocolo NDJSON,
+> **Estado actual:** Fases 1–10 implementadas (paquete/CLI/config, protocolo NDJSON,
 > persistencia Postgres, tareas Celery + worker/`purge`, agente, receptor asyncio,
-> gestor adaptativo, API FastAPI, dashboard y stack Docker Compose con demos).
-> Queda pendiente Fase 10 (integración/calidad final). Ver [`ROADMAP.md`](ROADMAP.md).
+> gestor adaptativo, API FastAPI, dashboard, stack Docker Compose con demos e integración/calidad final). Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Componentes (arquitectura objetivo)
 

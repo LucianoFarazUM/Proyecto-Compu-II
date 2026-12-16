@@ -5,10 +5,10 @@ Cada fase termina con **código que corre + tests + un commit** en la rama `deve
 El orden respeta dependencias: primero los cimientos (config, protocolo, DB), después los
 procesos y al final la integración/despliegue.
 
-> **Estado de implementación:** Fases 1–9 completadas (CLI/configuración, protocolo
+> **Estado de implementación:** Fases 1–10 completadas (CLI/configuración, protocolo
 > NDJSON, persistencia Postgres, Celery/tareas, agente, receptor asyncio, gestor
-> adaptativo, API FastAPI, dashboard y stack Docker Compose con demos). Queda pendiente
-> Fase 10.
+> adaptativo, API FastAPI, dashboard, stack Docker Compose con demos e integración/calidad
+> final). Queda como deuda declarada la batería de carga 10/50/200 agentes.
 
 ## Convenciones
 

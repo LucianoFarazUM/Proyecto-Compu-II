@@ -1,9 +1,8 @@
 # Instalación y despliegue
 
-> **Estado actual:** Fases 1–9 implementadas (paquete/CLI/config, protocolo NDJSON,
+> **Estado actual:** Fases 1–10 implementadas (paquete/CLI/config, protocolo NDJSON,
 > persistencia Postgres, tareas Celery + worker/`purge`, agente, receptor asyncio,
-> gestor adaptativo, API FastAPI, dashboard y stack Docker Compose con demos).
-> Queda pendiente Fase 10 (integración/calidad final). Ver [`ROADMAP.md`](ROADMAP.md).
+> gestor adaptativo, API FastAPI, dashboard, stack Docker Compose con demos e integración/calidad final). Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Prerequisitos
 
@@ -46,7 +45,15 @@ Desde la raíz del repo:
 ./.venv/bin/python3 -m pytest -q final/tests
 ```
 
-Esperado: **105 passed** (puede crecer al avanzar fases).
+Esperado: **107 passed**.
+
+Lint y formato:
+
+```bash
+cd final
+python3 -m ruff format --check .
+python3 -m ruff check .
+```
 
 ## Configuración
 
@@ -114,9 +121,9 @@ Los scripts `scripts/demo_basic.sh` y `scripts/demo_recovery.sh` automatizan el 
 feliz y la recuperación (parar/levantar worker y Redis). También están en `make demo`,
 `make recovery`, `make up`, `make down`, `make logs` y `make test`.
 
-## Pendiente (fases futuras)
+## Deuda declarada
 
-- Fase 10: tests de integración end-to-end, lint/formato y cierre de documentación.
+- Batería de carga con 10/50/200 agentes (no incluida en esta entrega).
 - `telemetry purge`: implementado en Fase 4 (ejecución manual/síncrona).
 
 ## Notas

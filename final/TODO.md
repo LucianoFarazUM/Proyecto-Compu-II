@@ -1,6 +1,6 @@
 # TODO — Mejoras y pendientes
 
-> Estado del roadmap: Fases 1–9 implementadas; Fase 10 pendiente.
+> Estado del roadmap: Fases 1–10 implementadas; deuda declarada: batería de carga 10/50/200 agentes.
 
 ## Pruebas (deuda prioritaria)
 - [ ] Tests de **carga** automatizados: N agentes simulados variando intervalo (p. ej.
