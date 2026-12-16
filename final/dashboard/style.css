@@ -1,0 +1,91 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  background: #10151d;
+  color: #e8eef7;
+}
+
+body {
+  margin: 0;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background: #182130;
+  border-bottom: 1px solid #2b3a50;
+}
+
+h1 {
+  font-size: 18px;
+  margin: 0 auto 0 0;
+}
+
+input, select, button {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid #3a4a63;
+  border-radius: 4px;
+  background: #0f1622;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: #2c6ed5;
+  border-color: #2c6ed5;
+}
+
+main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(420px, 1fr));
+  gap: 16px;
+  padding: 20px;
+}
+
+.panel {
+  background: #182130;
+  border: 1px solid #2b3a50;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.panel h2 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+
+pre {
+  overflow: auto;
+  margin: 0;
+}
+
+canvas {
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+  background: #0f1622;
+  border: 1px solid #2b3a50;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+th, td {
+  border-bottom: 1px solid #2b3a50;
+  padding: 6px;
+  text-align: left;
+  vertical-align: top;
+}
+
+#override-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}

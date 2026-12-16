@@ -22,7 +22,7 @@ dynamic = ["dependencies"]
 telemetry = "telemetry.cli:main"
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "httpx>=0.27"]
 
 [tool.setuptools]
 # Le dice a setuptools que la raíz de los paquetes es src/ (src layout).

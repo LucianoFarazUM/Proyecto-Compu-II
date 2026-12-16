@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from typing import Any
 
 import pytest
 
@@ -46,13 +47,20 @@ def test_unknown_subcommand_fails(capsys: pytest.CaptureFixture[str]) -> None:
     assert "invalid choice" in capsys.readouterr().err
 
 
-def test_stub_subcommand_reports_not_implemented(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    # Los subcomandos no implementados deben salir con código 1 y mensaje claro.
-    assert main(["api", "--host", "127.0.0.1", "--port", "8000"]) == 1
-    err = capsys.readouterr().err
-    assert "aún no implementado" in err or "Fase" in err
+def test_api_subcommand_starts_uvicorn(monkeypatch: pytest.MonkeyPatch) -> None:
+    import uvicorn
+
+    called: dict[str, Any] = {}
+    monkeypatch.setattr(
+        uvicorn,
+        "run",
+        lambda app, **kwargs: called.update(kwargs),
+    )
+
+    assert main(["api", "--host", "127.0.0.1", "--port", "8123", "--log-level", "DEBUG"]) == 0
+    assert called["host"] == "127.0.0.1"
+    assert called["port"] == 8123
+    assert called["log_level"] == "debug"
 
 
 def test_python_module_entrypoint() -> None:

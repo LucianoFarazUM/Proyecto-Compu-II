@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Telemetría adaptativa</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Telemetría adaptativa</h1>
+    <label for="token">Token</label>
+    <input id="token" type="password" placeholder="Pegar token Bearer" autocomplete="off">
+    <button id="save-token" type="button">Guardar token</button>
+    <span id="auth-state">sin token</span>
+  </header>
+
+  <main>
+    <section class="panel">
+      <h2>Estado del sistema</h2>
+      <pre id="stats">{}</pre>
+    </section>
+
+    <section class="panel">
+      <h2>Agentes</h2>
+      <label for="agent-select">Agente</label>
+      <select id="agent-select"></select>
+      <canvas id="chart" width="900" height="280"></canvas>
+    </section>
+
+    <section class="panel">
+      <h2>Eventos recientes</h2>
+      <table>
+        <thead>
+          <tr><th>TS</th><th>Agente</th><th>Tipo</th><th>Detalle</th></tr>
+        </thead>
+        <tbody id="events-body"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>Override manual</h2>
+      <form id="override-form">
+        <label for="override-state">Estado</label>
+        <select id="override-state">
+          <option value="INTENSIVO">INTENSIVO</option>
+          <option value="NORMAL">NORMAL</option>
+        </select>
+        <label for="override-force"><input id="override-force" type="checkbox"> Forzar</label>
+        <button type="submit">Enviar control</button>
+      </form>
+      <p id="override-result"></p>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

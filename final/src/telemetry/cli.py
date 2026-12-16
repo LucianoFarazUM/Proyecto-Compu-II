@@ -101,17 +101,17 @@ def _run_worker(args: argparse.Namespace, settings: object) -> int:
 
 
 def _run_api(args: argparse.Namespace, settings: object) -> int:
-    """Stub: la lógica real vive en la Fase 8."""
-    log.info(
-        "api (stub): host=%s port=%s",
-        settings.api_host,  # type: ignore[attr-defined]
-        settings.api_port,  # type: ignore[attr-defined]
-    )
-    print(
-        "telemetry api: aún no implementado (Fase 8). Flags parseados OK.",
-        file=sys.stderr,
-    )
-    return 1
+    """Ejecuta la API FastAPI con uvicorn (Fase 8)."""
+    import uvicorn
+
+    from .api.main import create_api_app
+
+    host = settings.api_host  # type: ignore[attr-defined]
+    port = settings.api_port  # type: ignore[attr-defined]
+    log.info("api: host=%s port=%s", host, port)
+    app = create_api_app(settings)  # type: ignore[arg-type]
+    uvicorn.run(app, host=host, port=port, log_level=str(settings.log_level).lower())  # type: ignore[attr-defined]
+    return 0
 
 
 def _run_purge(args: argparse.Namespace, settings: object) -> int:
