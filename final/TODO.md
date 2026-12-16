@@ -1,5 +1,7 @@
 # TODO — Mejoras y pendientes
 
+> Estado del roadmap: Fases 1–7 implementadas; Fases 8–10 pendientes.
+
 ## Pruebas (deuda prioritaria)
 - [ ] Tests de **carga** automatizados: N agentes simulados variando intervalo (p. ej.
       10 / 50 / 200 agentes) y medir throughput, latencia y descartes.

@@ -1,9 +1,9 @@
 # Instalación y despliegue
 
-> **Estado actual:** Fases 1–6 implementadas (paquete/CLI/config, protocolo NDJSON,
-> persistencia Postgres, tareas Celery + worker/`purge`, agente y receptor asyncio).
-> Quedan pendientes Fases 7–10 (gestor adaptativo, API/dashboard, Docker, demo E2E).
-> Ver [`ROADMAP.md`](ROADMAP.md).
+> **Estado actual:** Fases 1–7 implementadas (paquete/CLI/config, protocolo NDJSON,
+> persistencia Postgres, tareas Celery + worker/`purge`, agente, receptor asyncio y
+> gestor adaptativo con histéresis/IPC). Quedan pendientes Fases 8–10 (API/dashboard,
+> Docker, demo E2E). Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Prerequisitos
 
@@ -23,16 +23,19 @@ telemetry --version
 telemetry --help
 ```
 
-Comandos implementados (hasta Fase 6):
+Comandos implementados (hasta Fase 7):
 
 ```bash
 telemetry worker --queue tasks --concurrency 1 --config final/config.example.toml
 telemetry purge --days 7 --config final/config.example.toml
 telemetry server --bind 127.0.0.1:9000 --config final/config.example.toml
+telemetry manager --config final/config.example.toml
 telemetry agent --server 127.0.0.1:9000 --agent-id host-1 --interval 10
 ```
 
-Los comandos de Fase 7+ (`manager` integración completa, `api` real, dashboard/demo) siguen pendientes.
+`telemetry server` lanza el gestor adaptativo automáticamente; `telemetry manager` lo
+ejecuta standalone para desarrollo. Los comandos de Fase 8+ (`api` real, dashboard/demo)
+siguen pendientes.
 
 ## Pruebas
 
@@ -42,7 +45,7 @@ Desde la raíz del repo:
 ./.venv/bin/python3 -m pytest -q final/tests
 ```
 
-Esperado: **89 passed** (puede crecer al avanzar fases).
+Esperado: **97 passed** (puede crecer al avanzar fases).
 
 ## Configuración
 

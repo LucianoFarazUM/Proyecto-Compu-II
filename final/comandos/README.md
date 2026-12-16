@@ -3,8 +3,8 @@
 Guía paso a paso para instalar, verificar y ejecutar el proyecto por fases.
 Cada bloque indica **desde qué carpeta** correrlo y qué se espera ver.
 
-> Estado: Fases 1–6 implementadas. Los comandos de Fase 7+ (manager completo/API/dashboard/demo)
-> pueden seguir pendientes según el roadmap.
+> Estado: Fases 1–7 implementadas. Los comandos de Fase 8+ (API/dashboard/demo) pueden
+> seguir pendientes según el roadmap.
 
 ## 0. Preparar entorno (una vez)
 
@@ -37,7 +37,7 @@ python -m telemetry --help
 Esperado: `telemetry 0.1.0` y los 6 subcomandos (`agent`, `server`, `manager`,
 `worker`, `api`, `purge`).
 
-## 2. Ejecutar procesos implementados (Fases 4–6)
+## 2. Ejecutar procesos implementados (Fases 4–7)
 
 Requieren Redis y Postgres para worker/purge; server/agent usan TCP+protocolo.
 
@@ -45,8 +45,11 @@ Requieren Redis y Postgres para worker/purge; server/agent usan TCP+protocolo.
 # Terminal A: worker Celery (cola única tasks)
 telemetry worker --queue tasks --concurrency 1 --redis-url redis://localhost:6379/0 --db-url postgresql://telemetry:telemetry@localhost:5432/telemetry
 
-# Terminal B: receptor asyncio
+# Terminal B: receptor asyncio (lanza también el gestor adaptativo)
 telemetry server --bind 0.0.0.0:9000 --auth-token MI_TOKEN --redis-url redis://localhost:6379/0
+
+# Gestor standalone (solo en desarrollo; no hace falta con telemetry server)
+telemetry manager --config final/config.example.toml
 
 # Terminal C: agente
 telemetry agent --server 127.0.0.1:9000 --agent-id host-1 --interval 10 --auth-token MI_TOKEN
@@ -96,7 +99,7 @@ cd final
 PYTHONPATH=src python3 -m pytest -q
 ```
 
-Esperado: `89 passed` (o más al avanzar fases).
+Esperado: `97 passed` (o más al avanzar fases).
 
 ## 5. Docker (imagen base)
 
@@ -112,9 +115,8 @@ docker run --rm telemetry:dev server --bind 0.0.0.0:9000
 
 ## 6. Fases pendientes
 
-Completadas: 1–6.
+Completadas: 1–7.
 
-- **Fase 7**: gestor adaptativo / control (histéresis, IPC con receptor).
 - **Fase 8**: `telemetry api` + dashboard.
 - **Fase 9**: `docker compose up`.
 - **Fase 10**: demo e2e / calidad.
