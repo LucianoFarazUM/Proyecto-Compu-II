@@ -3,8 +3,7 @@
 Guía paso a paso para instalar, verificar y ejecutar el proyecto por fases.
 Cada bloque indica **desde qué carpeta** correrlo y qué se espera ver.
 
-> Estado: Fases 1–8 implementadas. Los comandos de Fase 9+ (stack Docker/demo) pueden
-> seguir pendientes según el roadmap.
+> Estado: Fases 1–9 implementadas. Queda pendiente la Fase 10 (integración/calidad final).
 
 ## 0. Preparar entorno (una vez)
 
@@ -105,7 +104,7 @@ cd final
 PYTHONPATH=src python3 -m pytest -q
 ```
 
-Esperado: `102 passed` (o más al avanzar fases).
+Esperado: `105 passed` (o más al avanzar fases).
 
 ## 5. Docker (imagen base)
 
@@ -121,7 +120,15 @@ docker run --rm telemetry:dev server --bind 0.0.0.0:9000
 
 ## 6. Fases pendientes
 
-Completadas: 1–8.
+Completadas: 1–9.
 
-- **Fase 9**: `docker compose up`.
-- **Fase 10**: demo e2e / calidad.
+- **Fase 10**: integración e2e / calidad final.
+
+```bash
+cd final
+cp .env.example .env
+make up
+make demo
+make recovery
+make logs
+```

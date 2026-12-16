@@ -1,9 +1,9 @@
 # Instalación y despliegue
 
-> **Estado actual:** Fases 1–8 implementadas (paquete/CLI/config, protocolo NDJSON,
+> **Estado actual:** Fases 1–9 implementadas (paquete/CLI/config, protocolo NDJSON,
 > persistencia Postgres, tareas Celery + worker/`purge`, agente, receptor asyncio,
-> gestor adaptativo con histéresis/IPC, API FastAPI y dashboard). Quedan pendientes
-> Fases 9–10 (Docker Compose, demo E2E). Ver [`ROADMAP.md`](ROADMAP.md).
+> gestor adaptativo, API FastAPI, dashboard y stack Docker Compose con demos).
+> Queda pendiente Fase 10 (integración/calidad final). Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Prerequisitos
 
@@ -46,7 +46,7 @@ Desde la raíz del repo:
 ./.venv/bin/python3 -m pytest -q final/tests
 ```
 
-Esperado: **102 passed** (puede crecer al avanzar fases).
+Esperado: **105 passed** (puede crecer al avanzar fases).
 
 ## Configuración
 
@@ -91,23 +91,32 @@ purge_days = 7
 También se puede partir de [`config.example.toml`](config.example.toml) o cargar
 [`.env.example`](.env.example) manualmente (`set -a; source ...; set +a`).
 
-## Docker (solo imagen base disponible)
+## Docker Compose
 
-El contexto de build es `final/`:
+El contexto de build es `final/`. Copiar `.env.example` a `.env` y ajustar el token:
 
 ```bash
 cd final
-docker build -f docker/Dockerfile -t telemetry:dev .
-docker run --rm telemetry:dev --version
-docker run --rm telemetry:dev --help
+cp .env.example .env
+docker compose -f docker/docker-compose.yml config --quiet
+docker compose -f docker/docker-compose.yml up --build -d
+docker compose -f docker/docker-compose.yml ps
 ```
+
+El dashboard queda en `http://localhost:8000/dashboard/`. Para levantar agentes de
+demostración (escalables):
+
+```bash
+docker compose -f docker/docker-compose.yml --profile demo up -d --scale agent=3
+```
+
+Los scripts `scripts/demo_basic.sh` y `scripts/demo_recovery.sh` automatizan el flujo
+feliz y la recuperación (parar/levantar worker y Redis). También están en `make demo`,
+`make recovery`, `make up`, `make down`, `make logs` y `make test`.
 
 ## Pendiente (fases futuras)
 
-Todavía **no existen** el stack completo ni la demo; se agregan en el roadmap:
-
-- `docker/docker-compose.yml` (Postgres, Redis, server, worker, API): Fase 9.
-- `scripts/demo_basic.sh` y `scripts/demo_recovery.sh`: Fase 10.
+- Fase 10: tests de integración end-to-end, lint/formato y cierre de documentación.
 - `telemetry purge`: implementado en Fase 4 (ejecución manual/síncrona).
 
 ## Notas
