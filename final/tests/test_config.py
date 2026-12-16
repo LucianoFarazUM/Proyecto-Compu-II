@@ -107,13 +107,15 @@ def test_invalid_toml_is_error(tmp_path: Path) -> None:
     with pytest.raises(ConfigError, match="TOML inválido"):
         load_settings(_ns(config=str(cfg)))
 
-def test_legacy_db_path_toml_maps_to_db_url(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+
+def test_legacy_db_path_toml_maps_to_db_url(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.chdir(tmp_path)
     cfg = tmp_path / "config.toml"
     cfg.write_text('db_path = "postgresql://legacy:5432/db"\n', encoding="utf-8")
     s = load_settings(_ns(config=str(cfg)))
     assert s.db_url == "postgresql://legacy:5432/db"
-
 
 
 # ---------------------------------------------------------------------------
@@ -124,7 +126,10 @@ def test_legacy_db_path_toml_maps_to_db_url(tmp_path: Path, monkeypatch: pytest.
 def test_env_overrides_toml(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(tmp_path)
     cfg = tmp_path / "config.toml"
-    cfg.write_text('redis_url = "redis://toml:6379/1"\ndb_url = "postgresql://toml:5432/toml"\n', encoding="utf-8")
+    cfg.write_text(
+        'redis_url = "redis://toml:6379/1"\ndb_url = "postgresql://toml:5432/toml"\n',
+        encoding="utf-8",
+    )
 
     monkeypatch.setenv("TELEMETRY_REDIS_URL", "redis://env:6379/2")
     monkeypatch.setenv("TELEMETRY_DB_URL", "postgresql://env:5432/env")

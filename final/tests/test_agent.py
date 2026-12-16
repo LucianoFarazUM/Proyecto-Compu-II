@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import socket
 import threading
 import time
@@ -86,9 +85,20 @@ class FakeServer:
                 for msg in framer.feed(data):
                     self.received.append(msg)
                     if msg.get("type") == "hello":
-                        conn.sendall(encode({"v": 1, "type": "hello_ack", "agent_id": msg["agent_id"], "session_id": msg["session_id"]}))
+                        conn.sendall(
+                            encode(
+                                {
+                                    "v": 1,
+                                    "type": "hello_ack",
+                                    "agent_id": msg["agent_id"],
+                                    "session_id": msg["session_id"],
+                                }
+                            )
+                        )
                     # after first metric, send control once
-                    if msg.get("type") == "metric" and not any(m.get("type") == "control_sent" for m in self.received):
+                    if msg.get("type") == "metric" and not any(
+                        m.get("type") == "control_sent" for m in self.received
+                    ):
                         control = {
                             "v": 1,
                             "type": "control",
@@ -113,11 +123,13 @@ class FakeServer:
 def test_agent_sends_hello_metric_and_ack(monkeypatch) -> None:
     server = FakeServer()
     server.start()
-    metrics = iter([
-        HostMetrics(cpu=10.0, ram=20.0, disk=30.0),
-        HostMetrics(cpu=11.0, ram=21.0, disk=31.0),
-        HostMetrics(cpu=12.0, ram=22.0, disk=32.0),
-    ])
+    metrics = iter(
+        [
+            HostMetrics(cpu=10.0, ram=20.0, disk=30.0),
+            HostMetrics(cpu=11.0, ram=21.0, disk=31.0),
+            HostMetrics(cpu=12.0, ram=22.0, disk=32.0),
+        ]
+    )
 
     client = AgentClient(
         server_host="127.0.0.1",
@@ -132,7 +144,9 @@ def test_agent_sends_hello_metric_and_ack(monkeypatch) -> None:
         backoff_max=0.02,
     )
 
-    t = threading.Thread(target=lambda: client.run(max_iterations=20, stop_after_metrics=2), daemon=True)
+    t = threading.Thread(
+        target=lambda: client.run(max_iterations=20, stop_after_metrics=2), daemon=True
+    )
     t.start()
     deadline = time.time() + 3
     while time.time() < deadline:
@@ -193,16 +207,27 @@ def test_agent_keeps_seq_across_reconnect(monkeypatch) -> None:
                 for msg in framer.feed(data):
                     received.append(msg)
                     if msg.get("type") == "hello":
-                        conn.sendall(encode({"v":1,"type":"hello_ack","agent_id":msg["agent_id"],"session_id":msg["session_id"]}))
+                        conn.sendall(
+                            encode(
+                                {
+                                    "v": 1,
+                                    "type": "hello_ack",
+                                    "agent_id": msg["agent_id"],
+                                    "session_id": msg["session_id"],
+                                }
+                            )
+                        )
                     if msg.get("type") == "metric" and n == 1:
                         return  # drop connection
 
     threading.Thread(target=loop, daemon=True).start()
 
-    metrics = iter([
-        HostMetrics(cpu=1.0, ram=2.0, disk=3.0),
-        HostMetrics(cpu=4.0, ram=5.0, disk=6.0),
-    ])
+    metrics = iter(
+        [
+            HostMetrics(cpu=1.0, ram=2.0, disk=3.0),
+            HostMetrics(cpu=4.0, ram=5.0, disk=6.0),
+        ]
+    )
     client = AgentClient(
         server_host="127.0.0.1",
         server_port=port,
@@ -211,12 +236,14 @@ def test_agent_keeps_seq_across_reconnect(monkeypatch) -> None:
         interval=1,
         heartbeat_interval=10,
         session_id="sess-r",
-        collector=lambda: next(metrics, HostMetrics(7.0,8.0,9.0)),
+        collector=lambda: next(metrics, HostMetrics(7.0, 8.0, 9.0)),
         backoff_initial=0.01,
         backoff_max=0.02,
     )
 
-    t = threading.Thread(target=lambda: client.run(max_iterations=30, stop_after_metrics=2), daemon=True)
+    t = threading.Thread(
+        target=lambda: client.run(max_iterations=30, stop_after_metrics=2), daemon=True
+    )
     t.start()
     deadline = time.time() + 4
     while time.time() < deadline:

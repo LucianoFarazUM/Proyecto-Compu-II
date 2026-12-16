@@ -6,7 +6,7 @@ import logging
 import time
 from typing import Any
 
-from ..protocol import Framer, MAX_LINE_BYTES, ProtocolError, encode, validate_message
+from ..protocol import MAX_LINE_BYTES, Framer, ProtocolError, encode, validate_message
 from .publisher import Publisher
 from .stats import ServerStats
 
@@ -106,7 +106,9 @@ class AgentSession:
             await self._send(ProtocolError("unauthorized", "hello requerido").to_message())
             return
         if message.get("agent_id") != self.agent_id or message.get("session_id") != self.session_id:
-            await self._send(ProtocolError("invalid_session", "agent_id/session_id no coinciden").to_message())
+            await self._send(
+                ProtocolError("invalid_session", "agent_id/session_id no coinciden").to_message()
+            )
             return
 
         if msg_type == "metric":
@@ -118,64 +120,84 @@ class AgentSession:
         elif msg_type == "error":
             log.warning("error reportado por agente %s: %s", self.agent_id, message)
         else:
-            await self._send(ProtocolError("invalid_direction", f"tipo no esperado: {msg_type}", field="type").to_message())
+            await self._send(
+                ProtocolError(
+                    "invalid_direction", f"tipo no esperado: {msg_type}", field="type"
+                ).to_message()
+            )
 
     async def _handle_hello(self, message: dict[str, Any]) -> None:
         token = str(message.get("token", ""))
         if self.auth_token and not hmac.compare_digest(token, self.auth_token):
-            await self._send(ProtocolError("invalid_token", "token inválido", field="token").to_message())
+            await self._send(
+                ProtocolError("invalid_token", "token inválido", field="token").to_message()
+            )
             raise ConnectionError("token inválido")
         self.agent_id = str(message["agent_id"])
         self.session_id = str(message["session_id"])
         self.sessions[self.agent_id] = self
         now_ms = int(time.time() * 1000)
-        self.publisher.enqueue_event({
-            "type": "connect",
-            "agent_id": self.agent_id,
-            "ts": now_ms,
-            "detail": {"session_id": self.session_id, "peer": str(self.peer)},
-        })
-        self.publisher.enqueue_agent_state({
-            "agent_id": self.agent_id,
-            "state": "alive",
-            "last_seen_ts": now_ms / 1000,
-            "last_seq": 0,
-        })
-        await self._send({"v": 1, "type": "hello_ack", "agent_id": self.agent_id, "session_id": self.session_id})
+        self.publisher.enqueue_event(
+            {
+                "type": "connect",
+                "agent_id": self.agent_id,
+                "ts": now_ms,
+                "detail": {"session_id": self.session_id, "peer": str(self.peer)},
+            }
+        )
+        self.publisher.enqueue_agent_state(
+            {
+                "agent_id": self.agent_id,
+                "state": "alive",
+                "last_seen_ts": now_ms / 1000,
+                "last_seq": 0,
+            }
+        )
+        await self._send(
+            {"v": 1, "type": "hello_ack", "agent_id": self.agent_id, "session_id": self.session_id}
+        )
 
     async def _handle_metric(self, message: dict[str, Any]) -> None:
         if not self.bucket.allow():
             self.stats.inc_rate_limited()
-            self.publisher.enqueue_event({
-                "type": "dropped",
-                "agent_id": self.agent_id,
-                "ts": int(time.time() * 1000),
-                "detail": {"reason": "rate_limited", "seq": message.get("seq")},
-            })
+            self.publisher.enqueue_event(
+                {
+                    "type": "dropped",
+                    "agent_id": self.agent_id,
+                    "ts": int(time.time() * 1000),
+                    "detail": {"reason": "rate_limited", "seq": message.get("seq")},
+                }
+            )
             return
         ok = self.publisher.enqueue_metric(message)
         if not ok:
-            self.publisher.enqueue_event({
-                "type": "dropped",
+            self.publisher.enqueue_event(
+                {
+                    "type": "dropped",
+                    "agent_id": self.agent_id,
+                    "ts": int(time.time() * 1000),
+                    "detail": {"reason": "queue_full", "seq": message.get("seq")},
+                }
+            )
+        self.publisher.enqueue_agent_state(
+            {
                 "agent_id": self.agent_id,
-                "ts": int(time.time() * 1000),
-                "detail": {"reason": "queue_full", "seq": message.get("seq")},
-            })
-        self.publisher.enqueue_agent_state({
-            "agent_id": self.agent_id,
-            "state": "alive",
-            "last_seen_ts": time.time(),
-            "last_seq": message.get("seq"),
-        })
+                "state": "alive",
+                "last_seen_ts": time.time(),
+                "last_seq": message.get("seq"),
+            }
+        )
 
     async def _handle_heartbeat(self, message: dict[str, Any]) -> None:
         # Liveness en RAM; persistimos estado throttled por simplicidad en esta fase.
-        self.publisher.enqueue_agent_state({
-            "agent_id": self.agent_id,
-            "state": "alive",
-            "last_seen_ts": time.time(),
-            "last_seq": message.get("seq"),
-        })
+        self.publisher.enqueue_agent_state(
+            {
+                "agent_id": self.agent_id,
+                "state": "alive",
+                "last_seen_ts": time.time(),
+                "last_seq": message.get("seq"),
+            }
+        )
 
     def _handle_ack(self, message: dict[str, Any]) -> None:
         command_id = str(message.get("command_id", ""))
@@ -207,12 +229,18 @@ class AgentSession:
         }
         await self._send(msg)
         self._pending_controls[command_id] = time.monotonic()
-        self._persist_control_event({
-            "type": "control",
-            "agent_id": self.agent_id,
-            "ts": int(time.time() * 1000),
-            "detail": {"command_id": command_id, "interval": msg["interval"], "action": msg["action"]},
-        })
+        self._persist_control_event(
+            {
+                "type": "control",
+                "agent_id": self.agent_id,
+                "ts": int(time.time() * 1000),
+                "detail": {
+                    "command_id": command_id,
+                    "interval": msg["interval"],
+                    "action": msg["action"],
+                },
+            }
+        )
         # timeout simple: si no llega ack, publicar timeout (no bloquea loop)
         asyncio.get_running_loop().call_later(5.0, self._emit_timeout_if_pending, command_id)
 
@@ -234,7 +262,9 @@ class AgentSession:
             return
         self._enqueue_agent_state(last_seen_ts=time.time(), last_seq=last_seq)
 
-    def _enqueue_agent_state(self, *, last_seen_ts: float, last_seq: Any, state: str = "alive") -> None:
+    def _enqueue_agent_state(
+        self, *, last_seen_ts: float, last_seq: Any, state: str = "alive"
+    ) -> None:
         self._last_state_persist_ts = time.monotonic()
         payload: dict[str, Any] = {
             "agent_id": self.agent_id,
@@ -266,17 +296,21 @@ class AgentSession:
     async def _cleanup(self) -> None:
         if self.agent_id and self.sessions.get(self.agent_id) is self:
             self.sessions.pop(self.agent_id, None)
-            self.publisher.enqueue_event({
-                "type": "disconnect",
-                "agent_id": self.agent_id,
-                "ts": int(time.time() * 1000),
-                "detail": {"session_id": self.session_id},
-            })
-            self.publisher.enqueue_agent_state({
-                "agent_id": self.agent_id,
-                "state": "dead",
-                "last_seen_ts": time.time(),
-            })
+            self.publisher.enqueue_event(
+                {
+                    "type": "disconnect",
+                    "agent_id": self.agent_id,
+                    "ts": int(time.time() * 1000),
+                    "detail": {"session_id": self.session_id},
+                }
+            )
+            self.publisher.enqueue_agent_state(
+                {
+                    "agent_id": self.agent_id,
+                    "state": "dead",
+                    "last_seen_ts": time.time(),
+                }
+            )
         try:
             self.writer.close()
             await self.writer.wait_closed()

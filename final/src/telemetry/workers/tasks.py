@@ -14,7 +14,7 @@ from typing import Any, Mapping
 
 import redis
 
-from ..celery_app import TASKS_QUEUE, app
+from ..celery_app import app
 from ..config import Settings, load_settings
 from ..persistence import AgentState, Event, Metric, Repository, connect, init_schema
 from ..protocol import ProtocolError, validate_message
@@ -136,9 +136,7 @@ def process_metric(payload: dict[str, Any]) -> dict[str, Any]:
     settings = _settings()
     normalized = normalize_metric_payload(payload)
     server_recv_ts = _utcnow()
-    summary = build_processed_metric(
-        normalized, server_recv_ts=server_recv_ts, settings=settings
-    )
+    summary = build_processed_metric(normalized, server_recv_ts=server_recv_ts, settings=settings)
 
     conn = connect(settings.db_url)
     try:

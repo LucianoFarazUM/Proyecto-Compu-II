@@ -20,10 +20,7 @@ import redis
 from ..config import Settings, load_settings
 from ..workers.tasks import PROCESSED_METRICS_CHANNEL, persist_event
 from .state import (
-    INTENSIVO,
-    NORMAL,
     AdaptiveStateMachine,
-    normalize_state,
 )
 
 log = logging.getLogger(__name__)

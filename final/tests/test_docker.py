@@ -11,7 +11,7 @@ def test_compose_defines_required_services_and_healthchecks() -> None:
 
     for service in ("postgres", "redis", "server", "worker", "api", "agent"):
         assert f"  {service}:" in text
-    assert "profiles: [\"demo\"]" in text
+    assert 'profiles: ["demo"]' in text
     assert "pgdata:/var/lib/postgresql/data" in text
     assert "condition: service_healthy" in text
     assert "redis-cli" in text
@@ -24,7 +24,7 @@ def test_dockerfile_uses_non_root_user_and_dashboard() -> None:
     assert "FROM python:3.11-slim" in text
     assert "COPY dashboard ./dashboard" in text
     assert "USER appuser" in text
-    assert "ENTRYPOINT [\"telemetry\"]" in text
+    assert 'ENTRYPOINT ["telemetry"]' in text
 
 
 def test_demo_scripts_are_present_and_executable() -> None:

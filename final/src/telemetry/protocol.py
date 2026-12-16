@@ -18,9 +18,7 @@ from typing import Any
 PROTOCOL_VERSION = 1
 MAX_LINE_BYTES = 64 * 1024
 
-MESSAGE_TYPES = frozenset(
-    {"hello", "hello_ack", "metric", "heartbeat", "control", "ack", "error"}
-)
+MESSAGE_TYPES = frozenset({"hello", "hello_ack", "metric", "heartbeat", "control", "ack", "error"})
 
 _REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     "hello": ("agent_id", "session_id", "token"),
@@ -88,28 +86,18 @@ def _require_field(message: Mapping[str, Any], field: str) -> Any:
 def _validate_field_type(field: str, value: Any) -> None:
     if field in _STRING_FIELDS:
         if not isinstance(value, str):
-            raise ProtocolError(
-                "invalid_field", f"{field} debe ser string", field=field
-            )
+            raise ProtocolError("invalid_field", f"{field} debe ser string", field=field)
         if field in {"agent_id", "session_id", "token"} and not value:
-            raise ProtocolError(
-                "invalid_field", f"{field} no puede estar vacío", field=field
-            )
+            raise ProtocolError("invalid_field", f"{field} no puede estar vacío", field=field)
         return
 
     if field in _INT_FIELDS:
         if not _is_int(value):
-            raise ProtocolError(
-                "invalid_field", f"{field} debe ser entero", field=field
-            )
+            raise ProtocolError("invalid_field", f"{field} debe ser entero", field=field)
         if field in {"seq", "ts"} and value < 0:
-            raise ProtocolError(
-                "invalid_field", f"{field} no puede ser negativo", field=field
-            )
+            raise ProtocolError("invalid_field", f"{field} no puede ser negativo", field=field)
         if field == "interval" and value <= 0:
-            raise ProtocolError(
-                "invalid_field", f"{field} debe ser mayor que cero", field=field
-            )
+            raise ProtocolError("invalid_field", f"{field} debe ser mayor que cero", field=field)
         return
 
     if field in _NUMBER_FIELDS and not _is_number(value):

@@ -41,7 +41,9 @@ class TelemetryServer:
         )
         self.sessions: dict[str, AgentSession] = {}
         self._server: asyncio.AbstractServer | None = None
-        self._stats_reporter = StatsReporter(redis_url, self.stats) if enable_stats_reporter else None
+        self._stats_reporter = (
+            StatsReporter(redis_url, self.stats) if enable_stats_reporter else None
+        )
         self.state_q = state_q
         self._notifier: CommandNotifier | None = None
 
@@ -76,7 +78,9 @@ class TelemetryServer:
         if self._notifier:
             self._notifier.join(timeout=2)
 
-    async def _handle_client(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+    async def _handle_client(
+        self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter
+    ) -> None:
         session = AgentSession(
             reader,
             writer,

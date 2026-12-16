@@ -17,7 +17,7 @@ from __future__ import annotations
 import argparse
 import os
 import tomllib
-from dataclasses import MISSING, asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -263,9 +263,7 @@ def _toml_to_settings_dict(toml: dict[str, Any]) -> dict[str, Any]:
 
     retention = toml.get("retention")
     if isinstance(retention, dict):
-        out["retention"] = {
-            k: v for k, v in retention.items() if k in _RETENTION_ENV_MAP
-        }
+        out["retention"] = {k: v for k, v in retention.items() if k in _RETENTION_ENV_MAP}
 
     if "__config_path__" in toml:
         out["config_path"] = toml["__config_path__"]
@@ -362,8 +360,6 @@ def load_settings(
     Returns:
         ``Settings`` completamente poblado.
     """
-    env = os.environ if environ is None else environ
-
     # 1) Defaults: los da el dataclass.
     settings = Settings()
 

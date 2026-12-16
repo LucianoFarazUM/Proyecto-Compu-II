@@ -14,7 +14,9 @@ class CommandNotifier(threading.Thread):
 
     daemon = True
 
-    def __init__(self, commands_q: Any, sessions: dict[str, Any], loop: asyncio.AbstractEventLoop) -> None:
+    def __init__(
+        self, commands_q: Any, sessions: dict[str, Any], loop: asyncio.AbstractEventLoop
+    ) -> None:
         super().__init__(name="telemetry-notifier")
         self.commands_q = commands_q
         self.sessions = sessions

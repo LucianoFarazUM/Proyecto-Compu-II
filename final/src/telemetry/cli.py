@@ -34,8 +34,9 @@ RunFn = Callable[[argparse.Namespace, object], int]
 
 def _run_agent(args: argparse.Namespace, settings: object) -> int:
     """Ejecuta el agente (Fase 5)."""
-    from .agent.client import AgentClient
     import socket
+
+    from .agent.client import AgentClient
 
     server = settings.server  # type: ignore[attr-defined]
     if not server:
@@ -48,7 +49,13 @@ def _run_agent(args: argparse.Namespace, settings: object) -> int:
         auth_token=settings.auth_token,  # type: ignore[attr-defined]
         interval=settings.interval,  # type: ignore[attr-defined]
     )
-    log.info("agent: server=%s agent_id=%s interval=%ss session_id=%s", server, agent_id, settings.interval, client.state.session_id)  # type: ignore[attr-defined]
+    log.info(
+        "agent: server=%s agent_id=%s interval=%ss session_id=%s",
+        server,
+        agent_id,
+        settings.interval,
+        client.state.session_id,
+    )  # type: ignore[attr-defined]
     client.run()
     return 0
 
@@ -56,6 +63,7 @@ def _run_agent(args: argparse.Namespace, settings: object) -> int:
 def _run_server(args: argparse.Namespace, settings: object) -> int:
     """Ejecuta el receptor asyncio (Fase 6)."""
     import asyncio
+
     from .server.main import run_server
 
     log.info("server: bind=%s", settings.bind)  # type: ignore[attr-defined]

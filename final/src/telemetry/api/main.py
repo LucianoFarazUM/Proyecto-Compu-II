@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, status
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -19,7 +19,6 @@ from ..control.manager import CONTROL_OVERRIDE_CHANNEL
 from .deps import (
     get_override_publisher,
     get_repository,
-    get_settings,
     get_stats,
     require_bearer_token,
 )
@@ -71,7 +70,9 @@ def create_api_app(
     async def agent(agent_id: str, repo: Any = Depends(get_repository)) -> dict[str, Any]:
         row = await run_in_threadpool(repo.get_agent, agent_id)
         if row is None:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="agente no encontrado")
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="agente no encontrado"
+            )
         return row
 
     @router.get("/agents/{agent_id}/metrics")
@@ -135,9 +136,7 @@ def create_api_app(
 
     app.include_router(router)
 
-    dashboard_dir = Path(
-        os.getenv("TELEMETRY_DASHBOARD_DIR", str(_DASHBOARD_FALLBACK))
-    )
+    dashboard_dir = Path(os.getenv("TELEMETRY_DASHBOARD_DIR", str(_DASHBOARD_FALLBACK)))
     if dashboard_dir.is_dir():
         app.mount("/dashboard", StaticFiles(directory=dashboard_dir, html=True), name="dashboard")
 
@@ -145,6 +144,7 @@ def create_api_app(
         async def root() -> RedirectResponse:
             return RedirectResponse(url="/dashboard/index.html")
     else:
+
         @app.get("/", include_in_schema=False)
         async def root_without_dashboard() -> dict[str, str]:
             return {"detail": "dashboard no encontrado"}

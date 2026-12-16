@@ -9,7 +9,6 @@ import pytest
 
 from telemetry.celery_app import TASKS_QUEUE, create_celery_app
 from telemetry.config import Settings
-from telemetry.persistence import AgentState, Event, Metric
 from telemetry.protocol import ProtocolError
 from telemetry.workers.tasks import (
     PROCESSED_METRICS_CHANNEL,
@@ -53,7 +52,9 @@ class FakeCursor:
 class FakeConnection:
     autocommit = False
 
-    def __init__(self, *, rows: list[list[Any]] | None = None, rowcounts: list[int] | None = None) -> None:
+    def __init__(
+        self, *, rows: list[list[Any]] | None = None, rowcounts: list[int] | None = None
+    ) -> None:
         self.rows = rows or []
         self.rowcounts = rowcounts or []
         self.executed: list[tuple[str, Any]] = []
@@ -200,7 +201,9 @@ def test_persist_event_task(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("telemetry.workers.tasks.init_schema", lambda conn: None)
     monkeypatch.setattr("telemetry.workers.tasks.connect", lambda db_url: conn)
 
-    result = persist_event.run({"type": "connect", "agent_id": "host-1", "detail": {"ip": "1.2.3.4"}})
+    result = persist_event.run(
+        {"type": "connect", "agent_id": "host-1", "detail": {"ip": "1.2.3.4"}}
+    )
 
     assert result == {"id": 99, "type": "connect", "agent_id": "host-1"}
     sql, params = conn.executed[0]

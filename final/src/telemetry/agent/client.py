@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import logging
 import random
-import selectors
 import socket
 import time
 import uuid
@@ -79,7 +78,9 @@ class AgentClient:
         host, port_text = _split_host_port(server)
         return cls(server_host=host, server_port=int(port_text), **kwargs)
 
-    def run(self, *, max_iterations: int | None = None, stop_after_metrics: int | None = None) -> None:
+    def run(
+        self, *, max_iterations: int | None = None, stop_after_metrics: int | None = None
+    ) -> None:
         """Loop principal con reconexión y backoff+jitter."""
         backoff = self.backoff_initial
         metrics_sent = 0

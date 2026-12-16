@@ -48,6 +48,4 @@ def setup_logging(level: str = "INFO") -> None:
     )
 
     if invalid:
-        logging.getLogger(__name__).warning(
-            "Nivel de log inválido %r; usando INFO", level
-        )
+        logging.getLogger(__name__).warning("Nivel de log inválido %r; usando INFO", level)

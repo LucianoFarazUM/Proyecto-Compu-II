@@ -117,12 +117,20 @@ class AdaptiveStateMachine:
             state.high_streak += 1
             state.low_streak = 0
             if state.high_streak == 1:
-                decisions.append(self._threshold_decision(state, "cpu_high", cpu, self.settings.trigger_threshold))
+                decisions.append(
+                    self._threshold_decision(
+                        state, "cpu_high", cpu, self.settings.trigger_threshold
+                    )
+                )
         elif low:
             state.low_streak += 1
             state.high_streak = 0
             if state.low_streak == 1:
-                decisions.append(self._threshold_decision(state, "cpu_recover", cpu, self.settings.recover_threshold))
+                decisions.append(
+                    self._threshold_decision(
+                        state, "cpu_recover", cpu, self.settings.recover_threshold
+                    )
+                )
         else:
             state.high_streak = 0
             state.low_streak = 0
@@ -258,7 +266,10 @@ class AdaptiveStateMachine:
         if not force and (now - state.state_since) < self.settings.min_dwell:
             return [self._deferred(state, target, "min_dwell", detail)]
 
-        if target == INTENSIVO and self.intensive_reserved_count() >= self.settings.max_intensive_agents:
+        if (
+            target == INTENSIVO
+            and self.intensive_reserved_count() >= self.settings.max_intensive_agents
+        ):
             return [self._deferred(state, target, "quota", detail)]
 
         resolved_command_id = command_id or new_command_id()
@@ -267,7 +278,9 @@ class AdaptiveStateMachine:
         state.last_deferred_reason = None
 
         interval = (
-            self.settings.interval_intensive if target == INTENSIVO else self.settings.interval_normal
+            self.settings.interval_intensive
+            if target == INTENSIVO
+            else self.settings.interval_normal
         )
         extra = {
             "target_state": target,

@@ -166,17 +166,14 @@ class Repository:
         deleted = 0
 
         with self.conn.cursor() as cur:
-            cur.execute(
-                "DELETE FROM metrics WHERE server_recv_ts < %s", (cutoff,)
-            )
+            cur.execute("DELETE FROM metrics WHERE server_recv_ts < %s", (cutoff,))
             deleted += max(cur.rowcount, 0)
 
             cur.execute("DELETE FROM events WHERE ts < %s", (cutoff,))
             deleted += max(cur.rowcount, 0)
 
             cur.execute(
-                "DELETE FROM agents "
-                "WHERE last_seen_ts IS NOT NULL AND last_seen_ts < %s",
+                "DELETE FROM agents WHERE last_seen_ts IS NOT NULL AND last_seen_ts < %s",
                 (cutoff,),
             )
             deleted += max(cur.rowcount, 0)
