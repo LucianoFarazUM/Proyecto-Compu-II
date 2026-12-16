@@ -54,13 +54,16 @@ def _run_agent(args: argparse.Namespace, settings: object) -> int:
 
 
 def _run_server(args: argparse.Namespace, settings: object) -> int:
-    """Stub: la lógica real vive en la Fase 6."""
-    log.info("server (stub): bind=%s (lógica en Fase 6)", settings.bind)  # type: ignore[attr-defined]
-    print(
-        "telemetry server: aún no implementado (Fase 6). Flags parseados OK.",
-        file=sys.stderr,
-    )
-    return 1
+    """Ejecuta el receptor asyncio (Fase 6)."""
+    import asyncio
+    from .server.main import run_server
+
+    log.info("server: bind=%s", settings.bind)  # type: ignore[attr-defined]
+    try:
+        asyncio.run(run_server(settings))  # type: ignore[arg-type]
+    except KeyboardInterrupt:
+        return 0
+    return 0
 
 
 def _run_manager(args: argparse.Namespace, settings: object) -> int:

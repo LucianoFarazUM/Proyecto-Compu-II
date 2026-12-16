@@ -50,7 +50,7 @@ def test_stub_subcommand_reports_not_implemented(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     # Los subcomandos no implementados deben salir con código 1 y mensaje claro.
-    assert main(["server", "--bind", "127.0.0.1:9000"]) == 1
+    assert main(["api", "--host", "127.0.0.1", "--port", "8000"]) == 1
     err = capsys.readouterr().err
     assert "aún no implementado" in err or "Fase" in err
 
