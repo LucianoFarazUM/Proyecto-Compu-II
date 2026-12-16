@@ -10,10 +10,10 @@ envían por **TCP** a un servidor central. El servidor recibe conexiones concurr
 un equipo supera un umbral de forma sostenida, el servidor le pide al agente que **suba su
 frecuencia de muestreo**, y la restablece cuando se normaliza (con **histéresis**).
 
-> **Estado actual:** Fases 1–7 implementadas (paquete/CLI/config, protocolo NDJSON,
-> persistencia Postgres, tareas Celery + worker/`purge`, agente, receptor asyncio y
-> gestor adaptativo con histéresis/IPC). Quedan pendientes Fases 8–10 (API/dashboard,
-> Docker, demo E2E). Ver [`ROADMAP.md`](ROADMAP.md).
+> **Estado actual:** Fases 1–8 implementadas (paquete/CLI/config, protocolo NDJSON,
+> persistencia Postgres, tareas Celery + worker/`purge`, agente, receptor asyncio,
+> gestor adaptativo con histéresis/IPC, API FastAPI y dashboard). Quedan pendientes
+> Fases 9–10 (Docker Compose, demo E2E). Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Componentes (arquitectura objetivo)
 
@@ -36,7 +36,7 @@ frecuencia de muestreo**, y la restablece cuando se normaliza (con **histéresis
 
 ## Uso previsto (CLI)
 
-Estos comandos ejecutan los procesos implementados hasta Fase 7.
+Estos comandos ejecutan los procesos implementados hasta Fase 8.
 
 ```bash
 # Servidor receptor + gestor adaptativo (en el host del servidor)

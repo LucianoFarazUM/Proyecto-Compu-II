@@ -1,9 +1,9 @@
 # Instalación y despliegue
 
-> **Estado actual:** Fases 1–7 implementadas (paquete/CLI/config, protocolo NDJSON,
-> persistencia Postgres, tareas Celery + worker/`purge`, agente, receptor asyncio y
-> gestor adaptativo con histéresis/IPC). Quedan pendientes Fases 8–10 (API/dashboard,
-> Docker, demo E2E). Ver [`ROADMAP.md`](ROADMAP.md).
+> **Estado actual:** Fases 1–8 implementadas (paquete/CLI/config, protocolo NDJSON,
+> persistencia Postgres, tareas Celery + worker/`purge`, agente, receptor asyncio,
+> gestor adaptativo con histéresis/IPC, API FastAPI y dashboard). Quedan pendientes
+> Fases 9–10 (Docker Compose, demo E2E). Ver [`ROADMAP.md`](ROADMAP.md).
 
 ## Prerequisitos
 
@@ -23,19 +23,20 @@ telemetry --version
 telemetry --help
 ```
 
-Comandos implementados (hasta Fase 7):
+Comandos implementados (hasta Fase 8):
 
 ```bash
 telemetry worker --queue tasks --concurrency 1 --config final/config.example.toml
 telemetry purge --days 7 --config final/config.example.toml
 telemetry server --bind 127.0.0.1:9000 --config final/config.example.toml
 telemetry manager --config final/config.example.toml
+telemetry api --host 127.0.0.1 --port 8000 --config final/config.example.toml
 telemetry agent --server 127.0.0.1:9000 --agent-id host-1 --interval 10
 ```
 
 `telemetry server` lanza el gestor adaptativo automáticamente; `telemetry manager` lo
-ejecuta standalone para desarrollo. Los comandos de Fase 8+ (`api` real, dashboard/demo)
-siguen pendientes.
+ejecuta standalone para desarrollo. El dashboard está en `http://127.0.0.1:8000/dashboard/`
+y requiere pegar el token Bearer en el campo de la barra superior.
 
 ## Pruebas
 
@@ -45,7 +46,7 @@ Desde la raíz del repo:
 ./.venv/bin/python3 -m pytest -q final/tests
 ```
 
-Esperado: **97 passed** (puede crecer al avanzar fases).
+Esperado: **102 passed** (puede crecer al avanzar fases).
 
 ## Configuración
 
@@ -106,7 +107,6 @@ docker run --rm telemetry:dev --help
 Todavía **no existen** el stack completo ni la demo; se agregan en el roadmap:
 
 - `docker/docker-compose.yml` (Postgres, Redis, server, worker, API): Fase 9.
-- `dashboard/index.html` y la API real: Fase 8.
 - `scripts/demo_basic.sh` y `scripts/demo_recovery.sh`: Fase 10.
 - `telemetry purge`: implementado en Fase 4 (ejecución manual/síncrona).
 

@@ -3,7 +3,7 @@
 Guía paso a paso para instalar, verificar y ejecutar el proyecto por fases.
 Cada bloque indica **desde qué carpeta** correrlo y qué se espera ver.
 
-> Estado: Fases 1–7 implementadas. Los comandos de Fase 8+ (API/dashboard/demo) pueden
+> Estado: Fases 1–8 implementadas. Los comandos de Fase 9+ (stack Docker/demo) pueden
 > seguir pendientes según el roadmap.
 
 ## 0. Preparar entorno (una vez)
@@ -37,7 +37,7 @@ python -m telemetry --help
 Esperado: `telemetry 0.1.0` y los 6 subcomandos (`agent`, `server`, `manager`,
 `worker`, `api`, `purge`).
 
-## 2. Ejecutar procesos implementados (Fases 4–7)
+## 2. Ejecutar procesos implementados (Fases 4–8)
 
 Requieren Redis y Postgres para worker/purge; server/agent usan TCP+protocolo.
 
@@ -54,9 +54,15 @@ telemetry manager --config final/config.example.toml
 # Terminal C: agente
 telemetry agent --server 127.0.0.1:9000 --agent-id host-1 --interval 10 --auth-token MI_TOKEN
 
+# Terminal D: API + dashboard
+telemetry api --host 0.0.0.0 --port 8000 --auth-token MI_TOKEN --redis-url redis://localhost:6379/0 --db-url postgresql://telemetry:telemetry@localhost:5432/telemetry
+
 # Purga manual (sin Celery Beat)
 telemetry purge --days 7 --db-url postgresql://telemetry:telemetry@localhost:5432/telemetry
 ```
+
+El dashboard se abre en `http://127.0.0.1:8000/dashboard/`. Pegar el mismo token
+usado por `--auth-token` en el campo superior; se guarda solo en `sessionStorage`.
 
 Para ver la precedencia (CLI pisa env):
 
@@ -99,7 +105,7 @@ cd final
 PYTHONPATH=src python3 -m pytest -q
 ```
 
-Esperado: `97 passed` (o más al avanzar fases).
+Esperado: `102 passed` (o más al avanzar fases).
 
 ## 5. Docker (imagen base)
 
@@ -115,8 +121,7 @@ docker run --rm telemetry:dev server --bind 0.0.0.0:9000
 
 ## 6. Fases pendientes
 
-Completadas: 1–7.
+Completadas: 1–8.
 
-- **Fase 8**: `telemetry api` + dashboard.
 - **Fase 9**: `docker compose up`.
 - **Fase 10**: demo e2e / calidad.
