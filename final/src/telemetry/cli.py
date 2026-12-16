@@ -67,13 +67,16 @@ def _run_server(args: argparse.Namespace, settings: object) -> int:
 
 
 def _run_manager(args: argparse.Namespace, settings: object) -> int:
-    """Stub: la lógica real vive en la Fase 7."""
-    log.info("manager (stub): redis=%s", settings.redis_url)  # type: ignore[attr-defined]
-    print(
-        "telemetry manager: aún no implementado (Fase 7). Flags parseados OK.",
-        file=sys.stderr,
-    )
-    return 1
+    """Ejecuta el gestor adaptativo standalone (Fase 7)."""
+    from .control.manager import AdaptiveManager
+
+    log.info("manager: redis=%s", settings.redis_url)  # type: ignore[attr-defined]
+    manager = AdaptiveManager(settings)  # type: ignore[arg-type]
+    try:
+        manager.run()
+    except KeyboardInterrupt:
+        return 0
+    return 0
 
 
 def _run_worker(args: argparse.Namespace, settings: object) -> int:

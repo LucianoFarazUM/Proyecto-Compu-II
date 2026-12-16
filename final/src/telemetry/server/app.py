@@ -25,6 +25,7 @@ class TelemetryServer:
         dispatch_event: Callable[[dict[str, Any]], Any] | None = None,
         dispatch_agent_state: Callable[[dict[str, Any]], Any] | None = None,
         enable_stats_reporter: bool = True,
+        state_q: Any | None = None,
     ) -> None:
         self.host = host
         self.port = int(port)
@@ -41,6 +42,7 @@ class TelemetryServer:
         self.sessions: dict[str, AgentSession] = {}
         self._server: asyncio.AbstractServer | None = None
         self._stats_reporter = StatsReporter(redis_url, self.stats) if enable_stats_reporter else None
+        self.state_q = state_q
         self._notifier: CommandNotifier | None = None
 
     async def start(self, *, commands_q=None) -> None:
@@ -82,5 +84,6 @@ class TelemetryServer:
             stats=self.stats,
             sessions=self.sessions,
             auth_token=self.auth_token,
+            state_q=self.state_q,
         )
         await session.run()

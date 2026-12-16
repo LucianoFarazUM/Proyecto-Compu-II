@@ -23,6 +23,10 @@ class CommandNotifier(threading.Thread):
 
     def stop(self) -> None:
         self._stop.set()
+        try:
+            self.commands_q.put_nowait(None)
+        except Exception:
+            pass
 
     def run(self) -> None:
         while not self._stop.is_set():

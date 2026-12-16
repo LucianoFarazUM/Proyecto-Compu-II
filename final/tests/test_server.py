@@ -185,6 +185,48 @@ def test_notifier_bridge_sends_command() -> None:
     asyncio.run(scenario())
 
 
+def test_control_events_route_to_state_queue_when_manager_is_wired() -> None:
+    async def scenario() -> None:
+        commands: queue.Queue = queue.Queue()
+        states: queue.Queue = queue.Queue()
+        events: list[dict] = []
+        server = TelemetryServer(
+            host="127.0.0.1",
+            port=0,
+            auth_token="tok",
+            redis_url="redis://localhost:6379/0",
+            enable_stats_reporter=False,
+            dispatch_metric=lambda p: None,
+            dispatch_event=lambda p: events.append(p),
+            dispatch_agent_state=lambda p: None,
+            state_q=states,
+        )
+        await server.start(commands_q=commands)
+        port = server._server.sockets[0].getsockname()[1]  # type: ignore[union-attr]
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
+        writer.write((json.dumps({"v":1,"type":"hello","agent_id":"a4","session_id":"s4","token":"tok"})+"\n").encode())
+        await writer.drain()
+        await asyncio.wait_for(reader.readline(), timeout=1)
+
+        commands.put({"agent_id":"a4","command_id":"c4","action":"set_interval","interval":1})
+        await asyncio.wait_for(reader.readline(), timeout=1)
+        writer.write((json.dumps({"v":1,"type":"ack","agent_id":"a4","session_id":"s4","command_id":"c4","status":"applied"})+"\n").encode())
+        await writer.drain()
+        await asyncio.sleep(0.1)
+
+        routed = []
+        while not states.empty():
+            routed.append(states.get_nowait())
+        assert {event["type"] for event in routed} == {"control", "ack"}
+        assert all(event["type"] not in {"control", "ack"} for event in events)
+
+        writer.close()
+        await writer.wait_closed()
+        await server.close()
+
+    asyncio.run(scenario())
+
+
 def test_publisher_survives_dispatch_errors() -> None:
     stats = ServerStats()
     events = []

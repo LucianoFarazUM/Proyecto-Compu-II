@@ -190,8 +190,7 @@ class AgentSession:
                 "reason": message.get("reason"),
             },
         }
-        self.publisher.enqueue_event(event)
-        self._notify_state(event)
+        self._persist_control_event(event)
 
     async def send_control(self, command: dict[str, Any]) -> None:
         if self.agent_id is None or self.session_id is None:
@@ -208,7 +207,7 @@ class AgentSession:
         }
         await self._send(msg)
         self._pending_controls[command_id] = time.monotonic()
-        self.publisher.enqueue_event({
+        self._persist_control_event({
             "type": "control",
             "agent_id": self.agent_id,
             "ts": int(time.time() * 1000),
@@ -227,8 +226,7 @@ class AgentSession:
             "ts": int(time.time() * 1000),
             "detail": {"command_id": command_id},
         }
-        self.publisher.enqueue_event(event)
-        self._notify_state(event)
+        self._persist_control_event(event)
 
     def _maybe_enqueue_agent_state(self, *, last_seq: Any, force: bool) -> None:
         now = time.monotonic()
@@ -246,6 +244,12 @@ class AgentSession:
         if last_seq is not None:
             payload["last_seq"] = last_seq
         self.publisher.enqueue_agent_state(payload)
+
+    def _persist_control_event(self, event: dict[str, Any]) -> None:
+        if self.state_q is not None:
+            self._notify_state(event)
+            return
+        self.publisher.enqueue_event(event)
 
     def _notify_state(self, event: dict[str, Any]) -> None:
         if self.state_q is None:
