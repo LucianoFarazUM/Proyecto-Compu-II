@@ -1,0 +1,99 @@
+x-app-env: &app-env
+  TELEMETRY_REDIS_URL: redis://redis:6379/0
+  TELEMETRY_DB_URL: postgresql://${POSTGRES_USER:-telemetry}:${POSTGRES_PASSWORD:-telemetry}@postgres:5432/${POSTGRES_DB:-telemetry}
+  TELEMETRY_AUTH_TOKEN: ${TELEMETRY_AUTH_TOKEN:-cambiar-esto}
+  TELEMETRY_BIND: 0.0.0.0:9000
+  TELEMETRY_PURGE_DAYS: ${TELEMETRY_PURGE_DAYS:-7}
+  TELEMETRY_INTERVAL_NORMAL: ${TELEMETRY_INTERVAL_NORMAL:-10}
+  TELEMETRY_INTERVAL_INTENSIVE: ${TELEMETRY_INTERVAL_INTENSIVE:-1}
+  TELEMETRY_TRIGGER_THRESHOLD: ${TELEMETRY_TRIGGER_THRESHOLD:-90}
+  TELEMETRY_TRIGGER_SUSTAIN: ${TELEMETRY_TRIGGER_SUSTAIN:-5}
+  TELEMETRY_RECOVER_THRESHOLD: ${TELEMETRY_RECOVER_THRESHOLD:-75}
+  TELEMETRY_RECOVER_SUSTAIN: ${TELEMETRY_RECOVER_SUSTAIN:-30}
+  TELEMETRY_MIN_DWELL: ${TELEMETRY_MIN_DWELL:-30}
+  TELEMETRY_MAX_INTENSIVE_AGENTS: ${TELEMETRY_MAX_INTENSIVE_AGENTS:-10}
+  TELEMETRY_LOG_LEVEL: ${TELEMETRY_LOG_LEVEL:-INFO}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-telemetry}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-telemetry}
+      POSTGRES_DB: ${POSTGRES_DB:-telemetry}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-telemetry} -d ${POSTGRES_DB:-telemetry}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  server:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    command: ["server", "--bind", "0.0.0.0:9000"]
+    environment: *app-env
+    ports:
+      - "9000:9000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    command: ["worker", "--queue", "tasks", "--concurrency", "${WORKER_CONCURRENCY:-2}"]
+    environment: *app-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    command: ["api", "--host", "0.0.0.0", "--port", "8000"]
+    environment: *app-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  agent:
+    profiles: ["demo"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    command: ["agent", "--server", "server:9000", "--interval", "${TELEMETRY_INTERVAL_NORMAL:-10}"]
+    environment: *app-env
+    depends_on:
+      server:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  pgdata:
